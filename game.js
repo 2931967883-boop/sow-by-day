@@ -196,6 +196,37 @@ const P_SPIDER2 = mkSpr([
   '...g....g.......',
   '..g.g..g.g......',
 ], { g: '#5a4a70', w: '#8a7a9e', e: '#ffd27f' });
+/* 工具 */
+const P_HOE = mkSpr([
+  '....wwww......',
+  '...wwwwww.....',
+  '....ww........',
+  '....ww........',
+  '....ww........',
+  '....ww........',
+  '....ww........',
+  '...hh.........',
+], { w: '#8a5a3b', h: '#9aa4b2' });
+const P_CAN = mkSpr([
+  '.....cc.......',
+  '....cccc......',
+  '....cccc......',
+  '...cccccc.....',
+  '...cccccc.....',
+  '....cccc......',
+  '.....cc.......',
+  '.....c........',
+], { c: '#5fb8ff' });
+const P_SWORD = mkSpr([
+  '.........mm...',
+  '........mm....',
+  '.......mm.....',
+  '......mm......',
+  '.....mm.......',
+  '..ggmm........',
+  '..gggg........',
+  '..gg..........',
+], { m: '#c9d2e0', g: '#c9a24a' });
 
 /* ---------------- 世界状态 ---------------- */
 const G = {
@@ -207,6 +238,8 @@ const G = {
   dayStats: { harvested: 0, earned: 0 },
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 4,  // 每分钟真实 0.25s
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
+  state: 'title',   // title | play
+  actT: 0, actType: null,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -320,6 +353,11 @@ function genSurface() {
     const idx = Math.floor(rnd() * spots.length);
     const [x, y] = spots.splice(idx, 1)[0];
     addObj({ x: x * T, y: y * T, type: 'flower', v: Math.floor(rnd() * 4), solid: false });
+  }
+  for (let i = 0; i < 16 && spots.length; i++) {
+    const idx = Math.floor(rnd() * spots.length);
+    const [x, y] = spots.splice(idx, 1)[0];
+    addObj({ x: x * T, y: y * T, type: 'tuft', v: Math.floor(rnd() * 2), solid: false });
   }
 }
 
@@ -465,6 +503,7 @@ const P = {
   x: 20 * T, y: 9 * T, dir: 0,   // 0下 1上 2左 3右
   walkT: 0, moving: false, atkCd: 0, hitT: 0,
   vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T - 4 },
+  idleT: 0, blinkT: 4,
 };
 
 /* ---------------- 输入 ---------------- */
@@ -473,6 +512,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   const k = e.code;
+  if (G.state === 'title' && k !== 'KeyM') { startGame(); return; }
   if (G.pause && k !== 'Escape' && k !== 'KeyM' && k !== 'KeyH') return;
   if (k === 'Digit1') { G.selected = 'radSeed'; renderHotbar(); }
   if (k === 'Digit2') { G.selected = 'tomSeed'; renderHotbar(); }
@@ -494,6 +534,28 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+function startGame() {
+  if (G.state === 'play') return;
+  G.state = 'play';
+  sfx('door');
+  document.getElementById('title').style.display = 'none';
+  document.getElementById('hud').style.visibility = 'visible';
+  document.getElementById('hotbar').style.visibility = 'visible';
+  document.getElementById('hint').style.visibility = 'visible';
+  if (!load()) {
+    showPanel('🌙 欢迎来到山谷', `
+      <p>你是新来的守灯人。村里的<b>归星灯</b>熄了，山谷的夜晚越来越长。</p>
+      <p><b style="color:var(--gold);">目标</b>：修复归星灯 —— 木材×12、铜锭×3、星屑×3。</p>
+      <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
+      <p style="color:var(--dim);">矿洞入口在东北角山崖（地图右上），池塘在东南角可钓鱼，商店与村民家在西北角。</p>
+      <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · 深夜 2 点前回家睡觉</p>
+      <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
+      e => { if (e.target.closest('button')) closePanels(); });
+  } else {
+    toast('欢迎回来！');
+  }
+  G.dayStart = performance.now();
+}
 
 /* 触屏按钮 */
 document.querySelectorAll('#touch button').forEach(b => {
@@ -638,6 +700,7 @@ function interact() {
       toast('还没成熟，明天再来看看');
     } else if (t !== TL.SOILWET) {
       if (!spendEnergy(1)) return;
+      G.actT = 0.32; G.actType = 'can';
       const rngW = G.tools.canBig ? 1 : 0;
       for (let dy = -rngW; dy <= rngW; dy++) for (let dx = -rngW; dx <= rngW; dx++) {
         const tx = f.x + dx, ty = f.y + dy;
@@ -656,6 +719,7 @@ function interact() {
     /* 锄地 */
     if (!spendEnergy(2)) return;
     setTile(m, f.x, f.y, TL.SOIL);
+    G.actT = 0.32; G.actType = 'hoe';
     particles(f.x * T + 8, f.y * T + 10, '#a47148', 6);
     sfx('till');
   } else if (t === TL.SOIL || t === TL.SOILWET) {
@@ -664,6 +728,7 @@ function interact() {
     if (!CROPS[seed]) { toast('按 1/2/3 选择种子后再播种'); return; }
     if (!invTake(seed, 1)) { toast('这种种子用完了，去青禾那里买'); return; }
     addObj({ x: f.x * T, y: f.y * T, type: 'crop', seed, stage: 0, watered: false, solid: false });
+    G.actT = 0.25; G.actType = 'plant';
     sfx('plant');
     floatText(f.x * T + 8, f.y * T, '播种', '#cdd6e6');
   }
@@ -715,6 +780,7 @@ function mineObj(o) {
       [['stardust', 1]];
     for (const [id, n] of drops) { invAdd(id, n); floatText(o.x, o.y, '+' + ITEMS[id].name + '×' + n, '#ffd98a'); }
     if (o.type.startsWith('ore')) unlock('first_mine');
+    if (o.type === 'tree') addObj({ x: o.x, y: o.y + 8, type: 'stump', v: o.v, solid: false });
     const arr = curObjs();
     arr.splice(arr.indexOf(o), 1);
     particles(o.x + 8, o.y + 8, '#e8b84b', 10);
@@ -775,6 +841,7 @@ function attack() {
     }
   }
   /* 挥剑视觉 */
+  G.actT = 0.3; G.actType = 'sword';
   swingFx(ox, oy);
 }
 function killMob(m) {
@@ -814,6 +881,12 @@ function updateMobs(dt) {
       hurtPlayer(m.dmg);
     }
   }
+}
+/* ---------------- 角色动画状态 ---------------- */
+function updatePlayerAnim(dt) {
+  P.idleT += dt;
+  P.blinkT -= dt;
+  if (P.blinkT <= -0.14) P.blinkT = 3.5 + rnd() * 4;
 }
 
 /* ---------------- 睡觉与日期推进 ---------------- */
@@ -1561,6 +1634,10 @@ function drawObjSprite(o, c) {
   const ox = o.x, oy = o.y;
   const wob = o.wobble ? Math.sin(o.wobble * 40) * 2 : 0;
   if (o.type === 'tree') {
+    c.fillStyle = 'rgba(0,0,0,.2)';
+    c.beginPath();
+    c.ellipse(ox + 8, oy + 19, 7, 2.5, 0, 0, Math.PI * 2);
+    c.fill();
     c.fillStyle = '#6b4530'; c.fillRect(ox + 6, oy + 12, 4, 8);
     c.fillStyle = '#8a5a3b'; c.fillRect(ox + 6, oy + 12, 2, 8);
     c.fillStyle = seasonPal().tree;
@@ -1596,6 +1673,19 @@ function drawObjSprite(o, c) {
     c.fillStyle = cols[o.v % 4];
     c.fillRect(ox + 5, oy + 4, 6, 3); c.fillRect(ox + 6, oy + 2, 4, 4);
     c.fillStyle = '#fff'; c.fillRect(ox + 7, oy + 4, 2, 1);
+  } else if (o.type === 'tuft') {
+    const g1 = seasonPal().grassL, g2 = seasonPal().grassD;
+    c.fillStyle = g1;
+    c.fillRect(ox + 5, oy + 9, 1, 5); c.fillRect(ox + 8, oy + 7, 1, 7); c.fillRect(ox + 11, oy + 10, 1, 4);
+    c.fillStyle = g2;
+    if (o.v === 1) { c.fillRect(ox + 6, oy + 8, 1, 5); c.fillRect(ox + 9, oy + 9, 1, 4); }
+  } else if (o.type === 'stump') {
+    c.fillStyle = '#6b4530';
+    c.fillRect(ox + 3, oy + 4, 10, 8);
+    c.fillStyle = '#8a5a3b';
+    c.fillRect(ox + 3, oy + 4, 10, 2); c.fillRect(ox + 3, oy + 8, 10, 1);
+    c.fillStyle = '#a47148';
+    c.fillRect(ox + 5, oy + 6, 6, 2);
   } else if (o.type === 'crop') {
     drawCrop(o, c);
   } else if (o.type === 'built') {
@@ -1745,10 +1835,15 @@ function render() {
   for (const id in NPCS) {
     const n = NPCS[id];
     if (G.mode !== 'surface') continue;
-    ents.push({ y: n.y + 12, draw: () => drawChar(n.spr, n.x, n.y, 0, (G.day + id.length) % 2, false) });
+    ents.push({ y: n.y + 12, draw: () => {
+      drawShadow(n.x + 8, n.y + 14);
+      const bob = Math.round(Math.sin(waterT * 2.2 + n.x) * 1);
+      drawChar(n.spr, n.x, n.y + bob, 0, (G.day + id.length) % 2, false, false);
+    } });
   }
   for (const mb of mobsActive) {
     ents.push({ y: mb.y + 10, draw: () => {
+      drawShadow(mb.x, mb.y + 8);
       if (mb.type === 'slime') {
         const spr = (Math.floor(mb.t * 3) % 2 === 0) ? P_SLIME1 : P_SLIME2;
         ctx.drawImage(spr, Math.round(mb.x - 8), Math.round(mb.y - 8 + Math.sin(mb.t * 4) * 1.5));
@@ -1779,7 +1874,13 @@ function render() {
   }
   ents.push({ y: P.y + 12, draw: () => {
     if (P.hitT > 0 && Math.floor(performance.now() / 80) % 2 === 0) return;
-    drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving);
+    drawShadow(P.x + 8, P.y + 14);
+    const bob = P.moving ? 0 : Math.round(Math.sin(P.idleT * 2.4) * 1);
+    const blink = P.blinkT < 0;
+    ctx.save();
+    ctx.translate(0, bob);
+    drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving, blink);
+    ctx.restore();
     if (swingT > 0) {
       ctx.strokeStyle = 'rgba(255,255,255,.8)';
       ctx.lineWidth = 2;
@@ -1788,6 +1889,24 @@ function render() {
       const a = P.dir === 0 ? Math.PI / 2 : P.dir === 1 ? -Math.PI / 2 : P.dir === 2 ? Math.PI : 0;
       ctx.arc(cx, cy, 13, a - 0.9, a + 0.9);
       ctx.stroke();
+    }
+    /* 工具动作动画 */
+    if (G.actT > 0 && G.actType && G.actType !== 'sword') {
+      const total = G.actType === 'plant' ? 0.25 : 0.32;
+      const p = 1 - G.actT / total;
+      const spr = G.actType === 'hoe' ? P_HOE : G.actType === 'can' ? P_CAN : null;
+      if (spr) {
+        ctx.globalAlpha = Math.min(1, G.actT / 0.1);
+        const ty = P.y - 14 - Math.sin(p * Math.PI) * 10;
+        ctx.drawImage(spr, Math.round(P.x + 3), Math.round(ty));
+        ctx.globalAlpha = 1;
+      } else if (G.actType === 'plant') {
+        /* 撒种小弧线 */
+        ctx.fillStyle = '#8a5a3b';
+        const tx2 = P.x + 8 + (p - 0.5) * 18;
+        const ty2 = P.y + 10 - Math.sin(p * Math.PI) * 10;
+        ctx.fillRect(Math.round(tx2), Math.round(ty2), 2, 2);
+      }
     }
   } });
   ents.sort((a, b) => a.y - b.y);
@@ -1884,9 +2003,15 @@ function render() {
     ctx.fillRect(0, 0, VW, VH);
   }
 }
+function drawShadow(x, y) {
+  ctx.fillStyle = 'rgba(0,0,0,.22)';
+  ctx.beginPath();
+  ctx.ellipse(Math.round(x), Math.round(y), 5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
 const lightCv = document.createElement('canvas');
 
-function drawChar(spr, x, y, dir, walkT, moving) {
+function drawChar(spr, x, y, dir, walkT, moving, blink) {
   let img;
   if (dir === 0) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.down1 : spr.down2;
   else if (dir === 1) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.up1 : spr.up2;
@@ -1895,12 +2020,26 @@ function drawChar(spr, x, y, dir, walkT, moving) {
   if (dir === 2) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(img, -8, 0); }
   else if (dir === 3) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.drawImage(img, 0, 0); }
   else ctx.drawImage(img, Math.round(x), Math.round(y));
+  if (blink && (dir === 0 || dir === 1)) {
+    ctx.fillStyle = '#f2c9a0';
+    ctx.fillRect(Math.round(x) + 4, Math.round(y) + 3, 1, 1);
+  }
   ctx.restore();
 }
 
 /* ---------------- 主循环 ---------------- */
 let lastT = performance.now();
 function update(dt) {
+  /* 标题画面：农场慢速横移 */
+  if (G.state === 'title') {
+    camX += dt * 10;
+    const maxX = mapW() * T - VW;
+    if (camX > maxX) camX = 0;
+    camY = Math.max(0, Math.min(mapH() * T - VH, 130));
+    waterT += dt;
+    updateHud();
+    return;
+  }
   /* 钓鱼小游戏：指针往返，冻结世界 */
   if (G.fishing && G.fishing.active) {
     const f = G.fishing;
@@ -1934,6 +2073,7 @@ function update(dt) {
   P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
   updateBgm(dt);
   if (swingT > 0) swingT -= dt;
+  if (G.actT > 0) G.actT -= dt;
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
   if (G.hurtFlash > 0) G.hurtFlash -= dt;
@@ -1941,6 +2081,7 @@ function update(dt) {
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
   updateNpcs(dt);
+  updatePlayerAnim(dt);
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
     p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.02;
@@ -2012,8 +2153,19 @@ function init() {
   refreshSeason();
   renderHotbar();
   updateHud();
+  document.getElementById('title').addEventListener('click', startGame);
+  document.getElementById('hud').style.visibility = 'hidden';
+  document.getElementById('hotbar').style.visibility = 'hidden';
+  document.getElementById('hint').style.visibility = 'hidden';
   /* 钩子 */
   const vh = location.hash.split('&')[0];
+  if (vh === '#selftest' || vh.startsWith('#v=')) {
+    G.state = 'play';
+    document.getElementById('title').style.display = 'none';
+    document.getElementById('hud').style.visibility = 'visible';
+    document.getElementById('hotbar').style.visibility = 'visible';
+    document.getElementById('hint').style.visibility = 'visible';
+  }
   if (vh === '#v=night') { G.minute = 22 * 60; P.x = 12 * T; P.y = 10 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
   if (vh === '#v=cave') { G.mode = 'cave'; P.x = 3 * T + 4; P.y = 3 * T + 4; rebuildActiveMobs(); }
   if (vh === '#v=day') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
@@ -2021,16 +2173,6 @@ function init() {
   if (vh === '#v=shop') { G.minute = 10 * 60; P.x = 5 * T; P.y = 11 * T; openShop('qinghe'); }
   if (vh === '#v=build') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; invAdd('wood', 10); invAdd('ingot', 5); invAdd('stardust', 3); openBuild(); }
   if (vh === '#selftest') runSelfTest();
-  if (!loaded && vh !== '#selftest' && !vh.startsWith('#v=')) {
-    showPanel('🌙 欢迎来到山谷', `
-      <p>你是新来的守灯人。村里的<b>归星灯</b>熄了，山谷的夜晚越来越长。</p>
-      <p><b style="color:var(--gold);">目标</b>：修复归星灯 —— 木材×12、铜锭×3、星屑×3。</p>
-      <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
-      <p style="color:var(--dim);">矿洞入口在东北角山崖（地图右上），池塘在东南角可钓鱼，商店与村民家在西北角。</p>
-      <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · 深夜 2 点前回家睡觉</p>
-      <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
-      e => { if (e.target.closest('button')) closePanels(); });
-  }
   requestAnimationFrame(loop);
 }
 

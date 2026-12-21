@@ -14,13 +14,13 @@ body{background:#0b0e14;color:var(--txt);font-family:"Microsoft YaHei","PingFang
 canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-rendering:pixelated;image-rendering:crisp-edges;}
 /* ---- HUD ---- */
 #hud{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:8px;pointer-events:none;z-index:5;}
-.chip{background:rgba(13,17,25,.82);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:13px;color:#cdd6e6;white-space:nowrap;}
+.chip{background:rgba(13,17,25,.85);border:2px solid #2a3550;border-radius:0;padding:3px 10px;font-size:13px;color:#cdd6e6;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.4), inset 0 0 0 1px #10151f;font-family:Consolas,"Microsoft YaHei",monospace;}
 .chip b{color:var(--gold);}
 #hud-right{margin-left:auto;display:flex;gap:8px;}
 .bar{width:110px;height:8px;background:#262d3f;border-radius:4px;overflow:hidden;margin-top:3px;}
 .bar i{display:block;height:100%;transition:width .2s;}
 #hotbar{position:absolute;left:8px;bottom:8px;display:flex;gap:5px;pointer-events:auto;z-index:5;}
-.slot{width:46px;height:46px;background:rgba(13,17,25,.85);border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;}
+.slot{width:46px;height:46px;background:rgba(13,17,25,.88);border:2px solid #2a3550;border-radius:0;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.4), inset 0 0 0 1px #10151f;}
 .slot:hover{border-color:var(--gold);}
 .slot.sel{outline:2px solid var(--gold);}
 .slot canvas{image-rendering:pixelated;}
@@ -29,11 +29,12 @@ canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-render
 /* ---- 对话框/面板 ---- */
 .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:20;background:rgba(5,8,14,.55);}
 .overlay.on{display:flex;}
-.panel{background:linear-gradient(180deg,#1c2436,#121826);border:1px solid #33405f;border-radius:14px;padding:18px 24px;max-width:520px;width:92%;max-height:86%;overflow:auto;}
+.panel{background:linear-gradient(180deg,#1c2436,#121826);border:3px solid #33405f;border-radius:0;padding:18px 24px;max-width:520px;width:92%;max-height:86%;overflow:auto;box-shadow:0 6px 0 rgba(0,0,0,.5), inset 0 0 0 2px #10151f;}
 .panel h2{font-size:19px;color:var(--gold);margin-bottom:8px;border-left:3px solid var(--gold);padding-left:10px;}
 .panel p{font-size:13.5px;color:#c6cedd;line-height:1.8;}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
-.btn{background:linear-gradient(135deg,#f0c866,#d9a83e);color:#231a05;font-weight:700;padding:8px 18px;border-radius:8px;border:0;cursor:pointer;font-size:13.5px;}
+.btn{background:linear-gradient(135deg,#f0c866,#d9a83e);color:#231a05;font-weight:700;padding:8px 18px;border-radius:0;border:2px solid #8a6a1f;cursor:pointer;font-size:13.5px;box-shadow:0 3px 0 rgba(0,0,0,.5);font-family:Consolas,"Microsoft YaHei",monospace;}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.5);}
 .btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(232,184,75,.3);}
 .btn.ghost{background:#1a2334;color:#cdd6e6;border:1px solid var(--line);}
 .btn.ghost:hover{box-shadow:none;}
@@ -43,19 +44,41 @@ canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-render
 .shoprow .pr{color:var(--gold);font-size:12px;}
 .heart{color:#ff6b8a;font-size:12px;letter-spacing:1px;}
 .hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);font-size:12px;color:#8b96ad;z-index:6;pointer-events:none;}
-#dialog{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);width:82%;max-width:640px;background:rgba(13,17,25,.92);border:1px solid #3a4a70;border-radius:12px;padding:12px 16px;z-index:10;display:none;font-size:14px;line-height:1.8;}
+#dialog{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);width:82%;max-width:640px;background:rgba(13,17,25,.94);border:3px solid #3a4a70;border-radius:0;padding:12px 16px;z-index:10;display:none;font-size:14px;line-height:1.8;box-shadow:0 4px 0 rgba(0,0,0,.5), inset 0 0 0 2px #10151f;}
 #dialog .who{color:var(--gold);font-weight:700;}
 #dialog .dlgbtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;}
 #touch{position:absolute;right:10px;bottom:10px;display:none;z-index:30;gap:6px;}
 #touch button{width:58px;height:44px;background:rgba(19,26,40,.85);border:1px solid var(--line);border-radius:9px;color:#cdd6e6;font-size:16px;}
 #touch .dpad{display:grid;grid-template-columns:repeat(3,44px);gap:4px;}
 @media(pointer:coarse){#touch{display:flex;flex-direction:column;align-items:flex-end;}}
+/* ---- 标题画面 ---- */
+#title{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:
+  radial-gradient(ellipse 80% 60% at 50% 30%, rgba(90,140,60,.25), transparent 60%),
+  linear-gradient(180deg, rgba(8,10,18,.55), rgba(8,10,18,.85));
+  cursor:pointer;}
+#title .t-inner{text-align:center;transform:translateY(-20px);}
+#title .t-logo{font-family:Consolas,"Microsoft YaHei",monospace;font-size:64px;font-weight:900;letter-spacing:6px;color:#ffe9b0;
+  text-shadow:0 3px 0 #8a6a1f, 0 6px 0 #4a3a10, 0 9px 12px rgba(0,0,0,.8);}
+#title .t-en{margin-top:10px;font-family:Consolas,monospace;font-size:14px;letter-spacing:5px;color:#9fae7c;}
+#title .t-sub{margin-top:8px;font-size:15px;color:#cdd6e6;}
+#title .t-press{margin-top:34px;font-family:Consolas,monospace;font-size:15px;color:#ffe9b0;animation:blink 1.2s steps(2) infinite;}
+#title .t-keys{margin-top:10px;font-size:12px;color:#8b96ad;letter-spacing:1px;}
+@keyframes blink{50%{opacity:.15;}}
 </style>
 </head>
 <body>
 <div id="stage">
   <div id="cvwrap">
     <canvas id="game" width="480" height="270"></canvas>
+    <div id="title">
+      <div class="t-inner">
+        <div class="t-logo">昼耕夜掘</div>
+        <div class="t-en">SOW BY DAY · MINE BY NIGHT</div>
+        <div class="t-sub">像素农场经营 × 矿洞探索 · 原创组合原型</div>
+        <div class="t-press">— 按任意键开始 —</div>
+        <div class="t-keys">WASD 移动 · E 互动 · J 攻击 · B 建造 · H 帮助 · M 静音</div>
+      </div>
+    </div>
     <div id="hud">
       <div class="chip" id="hud-day">第 <b>1</b> 天</div>
       <div class="chip" id="hud-time">⏱ <b>06:00</b></div>
