@@ -679,17 +679,32 @@ function talk(id) {
     sfx('talk');
   }
   const line = npc.lines[Math.floor(rnd() * npc.lines.length)];
+  const buttons = [
+    ['买东西', () => openShop(id)],
+    ['送礼', () => openGift(id)],
+    ['离开', closeDialog],
+  ];
+  if (id === 'qinghe' && G.order && !G.orderDone && invGet(G.order.item) >= G.order.need) {
+    buttons.unshift(['📦 交付订单', deliverOrder]);
+  }
   showDialog(npc.name + '（' + npc.role + '）' + '　' + '♥'.repeat(G.hearts[id]) || '',
-    line[0],
-    [
-      ['买东西', () => openShop(id)],
-      ['送礼', () => openGift(id)],
-      ['离开', closeDialog],
-    ]);
+    line[0], buttons);
   if (G.hearts[id] >= 3 && !npc.heartGiven) {
     npc.heartGiven = true;
     applyHeartGift(id);
   }
+}
+function deliverOrder() {
+  const o = G.order;
+  if (!o || G.orderDone || invGet(o.item) < o.need) { closeDialog(); return; }
+  invTake(o.item, o.need);
+  G.orderDone = true;
+  const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
+  G.coins += reward;
+  floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
+  sfx('coin');
+  showDialog('青禾', `「辛苦啦！这是 ${reward} 金币，明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
+  updateHud();
 }
 function applyHeartGift(id) {
   if (id === 'qinghe') { toast('青禾：以后种子给你打 8 折！'); G.discount = true; }
@@ -1067,15 +1082,8 @@ function updateHud() {
   document.getElementById('hud-stam').style.width = Math.max(0, G.energy / G.maxEnergy * 100) + '%';
   const o = G.order;
   document.getElementById('hud-order-txt').textContent = o ?
-    (G.orderDone ? '✅ 今日订单已完成' : `青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}）`) : '—';
-  /* 订单完成检测 */
-  if (o && !G.orderDone && invGet(o.item) >= o.need) {
-    G.orderDone = true;
-    const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
-    G.coins += reward;
-    floatText(P.x, P.y - 10, '订单完成 +' + reward + ' 金', '#ffd98a');
-    sfx('coin');
-  }
+    (G.orderDone ? '✅ 今日订单已交付' :
+      `青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
 }
 
 /* ---------------- 对话框 / 面板 ---------------- */
@@ -1135,6 +1143,7 @@ function load() {
       orderDone: s.orderDone, won: s.won, discount: s.discount });
     LAMP.repaired = s.lamp;
     NPCS.qinghe.heartGiven = s.npcGifts.qinghe; NPCS.laotie.heartGiven = s.npcGifts.laotie; NPCS.aying.heartGiven = s.npcGifts.aying;
+    if (s.npcGifts.aying) G.maxEnergy = 120;
     for (const c of s.crops) addObj({ x: c.x, y: c.y, type: 'crop', seed: c.seed, stage: c.stage, watered: c.watered, yield: c.yield, solid: false });
     for (const b of s.built) {
       const def = BUILDS[b.kind];
@@ -1629,8 +1638,9 @@ function runSelfTest() {
     /* 订单 */
     G.order = { item: 'radish', need: 2, have: 0 };
     invAdd('radish', 2);
-    updateHud();
+    deliverOrder();
     m += ' ORDER=' + (G.orderDone ? 'OK' : 'FAIL');
+    closeDialog();
     /* 存档回环 */
     save();
     const coins0 = G.coins;
