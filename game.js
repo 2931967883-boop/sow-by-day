@@ -921,7 +921,7 @@ function attemptFishing() {
     const f3 = facingTile();
     fishJumps.push({ x: f3.x * T + 8, y: f3.y * T + 4, t: 0, img: ICONS[rare ? 'silver' : 'fish'] });
   } else {
-    sfx('water');
+    sfx('miss');
     toast('鱼儿跑了……');
   }
 }
@@ -942,7 +942,7 @@ function mineObj(o) {
   o.wobble = 0.15;
   shake(1);
   particles(o.x + 8, o.y + 8, o.type === 'tree' ? '#5cab42' : '#9aa4b2', 4);
-  sfx('chop');
+  sfx(o.type === 'tree' ? 'chop' : o.type === 'rock' ? 'rock' : 'pick');
   if (o.hp <= 0) {
     const drops = o.type === 'tree' ? [['wood', 2 + Math.floor(rnd() * 2)]] :
       o.type === 'rock' ? [['stone', 2]] :
@@ -1572,6 +1572,10 @@ function sfx(name) {
     win:    () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.06), i * 140)); },
     ui:     () => tone(660, 0.05, 'square', 0.03),
     cook:   () => { tone(300, 0.08, 'sawtooth', 0.03, 500); setTimeout(() => tone(200, 0.12, 'sawtooth', 0.025, 400), 90); },
+    chop:   () => { tone(220, 0.08, 'triangle', 0.06, 180); setTimeout(() => tone(160, 0.1, 'triangle', 0.05, 140), 70); },
+    rock:   () => { tone(320, 0.07, 'square', 0.045, 260); },
+    pick:   () => { tone(520, 0.06, 'square', 0.05, 460); setTimeout(() => tone(700, 0.05, 'square', 0.04, 620), 60); },
+    miss:   () => { tone(240, 0.12, 'sine', 0.05, 200); },
   };
   (s[name] || (() => {}))();
 }
