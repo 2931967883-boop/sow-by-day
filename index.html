@@ -231,9 +231,34 @@ function charSpr(hair, shirt, shirtD, pants, skin, eye, extra) {
   ];
   const legs1 = ['..pppp.pppp...', '..ppp...ppp...', '..ppp...ppp...', '..ww....ww....', '..ww....ww....'];
   const legs2 = ['..pppp.pppp...', '..ppp...ppp...', '...ppp.ppp....', '...ww.ww......', '...ww.ww......'];
-  return { down1: mkSpr([...head, ...body, ...legs1], P), down2: mkSpr([...head, ...body, ...legs2], P),
+  /* 侧身帧：侧面轮廓 + 单眼 + 前后摆臂 */
+  const headSide = [
+    '...hhhhhhhh....',
+    '..hhhhhhhhhh...',
+    '..hhhhhhhhhh...',
+    '..hkkkkkkkkh...',
+    '..hkkwkkkkkh...',
+    '..hkkkkkkkkh...',
+    '...kkkkkkkk....',
+    '....kkkkkkk....',
+  ];
+  const bodySide = [
+    '..sssssssss....',
+    '..sssssssssss..',
+    '..sssssssssss..',
+    '..ssssssssss...',
+    '..kkk.ssssss...',
+    '...kk..ssss....',
+  ];
+  const legsS1 = ['...pppp.pppp...', '...ppp..ppp....', '...ppp..ppp....', '....ww..ww.....', '....ww..ww.....'];
+  const legsS2 = ['...pppp.pppp...', '...pppp.ppp....', '....ppp.ppp....', '....ww..ww.....', '....ww.ww......'];
+  return {
+    down1: mkSpr([...head, ...body, ...legs1], P), down2: mkSpr([...head, ...body, ...legs2], P),
     up1: mkSpr([...head.map(r => r.replace(/[ke]/g, 'h')), ...body, ...legs1], P),
-    up2: mkSpr([...head.map(r => r.replace(/[ke]/g, 'h')), ...body, ...legs2], P) };
+    up2: mkSpr([...head.map(r => r.replace(/[ke]/g, 'h')), ...body, ...legs2], P),
+    side1: mkSpr([...headSide, ...bodySide, ...legsS1], P),
+    side2: mkSpr([...headSide, ...bodySide, ...legsS2], P),
+  };
 }
 
 const P_PLAYER = charSpr('#6b4530', '#4e9a3a', '#3d7a2e', '#3d4a63', '#f2c9a0', '#3a2a1a');
@@ -1472,7 +1497,7 @@ function openCook() {
     const r = RECIPES[id];
     const costStr = Object.entries(r.cost).map(([it, n]) => ITEMS[it].name + '×' + n).join(' + ');
     const have = Object.entries(r.cost).every(([it, n]) => invGet(it) >= n);
-    html += `<div class="shoprow"><span class="nm">🍲 ${r.name}（${r.desc}）</span><span class="pr">${costStr}</span>
+    html += `<div class="shoprow"><span class="nm">🍲 ${r.name}（${r.desc}）<span class="pr">已有 ${invGet(id)}</span></span><span class="pr">${costStr}</span>
       <button class="btn ghost" data-cook="${id}" ${have ? '' : 'disabled'}>烹饪</button></div>`;
   }
   html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
@@ -2639,9 +2664,10 @@ const lightCv = document.createElement('canvas');
 
 function drawChar(spr, x, y, dir, walkT, moving, blink) {
   let img;
-  if (dir === 0) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.down1 : spr.down2;
-  else if (dir === 1) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.up1 : spr.up2;
-  else img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.down1 : spr.down2;
+  const f2 = (Math.floor(walkT * 8) % 2 === 0 || !moving);
+  if (dir === 0) img = f2 ? spr.down1 : spr.down2;
+  else if (dir === 1) img = f2 ? spr.up1 : spr.up2;
+  else img = f2 ? (spr.side1 || spr.down1) : (spr.side2 || spr.down2);
   ctx.save();
   if (dir === 2) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(img, -8, 0); }
   else if (dir === 3) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.drawImage(img, 0, 0); }
