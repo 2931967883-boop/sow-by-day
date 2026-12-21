@@ -607,7 +607,7 @@ const caves = [                                              // 矿洞 3 层
   { t: new Uint8Array(CW * CH) },
 ];
 const tileAt = (m, x, y) => m.t[y * (m === map ? MW : CW) + x];
-const setTile = (m, x, y, v) => { m.t[y * (m === map ? MW : CW) + x] = v; };
+const setTile = (m, x, y, v) => { m.t[y * (m === map ? MW : CW) + x] = v; G.mapDirty = true; };
 
 function genSurface() {
   for (let i = 0; i < MW * MH; i++) map.t[i] = TL.GRASS;
@@ -2794,10 +2794,13 @@ function render() {
   const x0 = Math.max(0, Math.floor(camX / T)), x1 = Math.min(w - 1, Math.ceil((camX + VW) / T));
   const y0 = Math.max(0, Math.floor(camY / T)), y1 = Math.min(h - 1, Math.ceil((camY + VH) / T));
   const frame = Math.floor(waterT * 2) % 2;
+  drawMapLayer();                                    // 静态地面层（缓存，脏标记重绘）
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const t = tileAt(m, x, y);
-      ctx.drawImage(tileCanvas(t, (x * 7 + y * 13) % 3, frame), x * T, y * T);
+      if (t === TL.WATER || t === TL.SOILWET) {
+        ctx.drawImage(tileCanvas(t, (x * 7 + y * 13) % 3, frame), x * T, y * T);
+      }
     }
   }
 
@@ -3198,6 +3201,28 @@ function drawShadow(x, y) {
   ctx.fill();
 }
 const lightCv = document.createElement('canvas');
+let mapLayerCv = null, mapLayerKey = '';
+function drawMapLayer() {
+  const m = curMap();
+  const key = (m === map ? 'surface' : 'cave' + (G.caveLevel || 1)) + '_' + (G.season || 0);
+  if (!mapLayerCv || key !== mapLayerKey || G.mapDirty) {
+    if (!mapLayerCv) mapLayerCv = document.createElement('canvas');
+    const w = mapW(), h = mapH();
+    mapLayerCv.width = w * T; mapLayerCv.height = h * T;
+    const lc = mapLayerCv.getContext('2d');
+    lc.imageSmoothingEnabled = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const t = tileAt(m, x, y);
+        if (t === TL.WATER || t === TL.SOILWET) continue;   // 动态瓦片逐帧绘制
+        lc.drawImage(tileCanvas(t, (x * 7 + y * 13) % 3, 0), x * T, y * T);
+      }
+    }
+    mapLayerKey = key;
+    G.mapDirty = false;
+  }
+  ctx.drawImage(mapLayerCv, 0, 0);
+}
 
 function drawChar(spr, x, y, dir, walkT, moving, blink) {
   let img;
