@@ -1163,6 +1163,7 @@ function tryRepairLamp() {
   showPanel('⭐ 归星灯修复完成！',
     `<p>你用了 <b>${G.day}</b> 天，重新点亮了山谷的夜灯。</p>
      <p>金币 ${G.coins} ｜ 好感总计 ${Object.values(G.hearts).reduce((a, b) => a + b, 0)}/15 ｜ 库存 ${Object.values(G.inv).reduce((a, b) => a + b, 0)} 件</p>
+     <p style="color:var(--dim);">成就 ${Object.values(G.ach).filter(Boolean).length}/13 已解锁</p>
      <p style="color:var(--dim);">可以继续经营下去（挑战更快通关），或刷新页面重开一局。</p>
      <div class="row"><button class="btn" data-close="1">继续游玩</button></div>`,
     e => { if (e.target.closest('button')) closePanels(); });
@@ -1938,6 +1939,7 @@ function updateHint() {
   let txt = '';
   if (t === TL.MINE) txt = 'E：' + (G.mode === 'surface' ? '进入矿洞' : (G.caveLevel > 1 ? '回到上层' : '回到地面'));
   else if (t === TL.STAIRS) txt = 'E：下到矿洞第 ' + (G.caveLevel + 1) + ' 层（更深 · 更富 · 更险）';
+  else if (t === TL.WATER) txt = 'E：钓鱼';
   else if (t === TL.GRASS) txt = 'E：锄地 ｜ 选中种子可播种';
   else if (t === TL.SOIL || t === TL.SOILWET) txt = 'E：播种 / 浇水';
   else {
@@ -1994,7 +1996,7 @@ function init() {
       <p>你是新来的守灯人。村里的<b>归星灯</b>熄了，山谷的夜晚越来越长。</p>
       <p><b style="color:var(--gold);">目标</b>：修复归星灯 —— 木材×12、铜锭×3、星屑×3。</p>
       <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
-      <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · 深夜 2 点前回家睡觉</p>
+      <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · 深夜 2 点前回家睡觉</p>
       <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
       e => { if (e.target.closest('button')) closePanels(); });
   }
