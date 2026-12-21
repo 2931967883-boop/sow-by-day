@@ -2384,6 +2384,25 @@ function render() {
     }
     ctx.stroke();
   }
+  /* 季节氛围粒子：冬季飘雪 / 秋季落叶 */
+  const seas = G.season || 0;
+  if (G.mode === 'surface' && !G.raining) {
+    if (seas === 3) {
+      ctx.fillStyle = 'rgba(235,242,250,.6)';
+      for (let i = 0; i < 30; i++) {
+        const sx = ((i * 53 + Math.floor(waterT * 22)) % (VW + 20)) - 10;
+        const sy = ((i * 37 + Math.floor(waterT * 55)) % (VH + 20)) - 10;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+    } else if (seas === 2) {
+      for (let i = 0; i < 6; i++) {
+        const sx = ((i * 97 + Math.floor(waterT * 30)) % (VW + 30)) - 15;
+        const sy = ((i * 61 + Math.floor(waterT * 70)) % (VH + 20)) - 10;
+        ctx.fillStyle = 'rgba(201,106,58,.5)';
+        ctx.fillRect(sx, sy, 3, 2);
+      }
+    }
+  }
   /* 受击红闪 */
   if (G.hurtFlash > 0) {
     ctx.fillStyle = 'rgba(200,40,40,' + Math.min(0.35, G.hurtFlash).toFixed(2) + ')';
