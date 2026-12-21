@@ -1514,13 +1514,20 @@ const BGM_PATTERNS = {
   cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
 };
 let bgmStep = 0, bgmTimer = 0;
+let bgmPat = '';
 let ambTimer = 5;
 function updateBgm(dt) {
   if (MUTED || !AC) return;          // 静音或尚未解锁音频
   bgmTimer -= dt;
   if (bgmTimer <= 0) {
     bgmTimer = 0.42;
-    const pat = G.mode === 'cave' ? BGM_PATTERNS.cave : (darkness() > 0.3 ? BGM_PATTERNS.night : BGM_PATTERNS.day);
+    const patId = G.mode === 'cave' ? 'cave' : (darkness() > 0.3 ? 'night' : 'day');
+    if (patId !== bgmPat) {
+      bgmPat = patId;
+      bgmTimer = 0.5;      // 切换时留半拍空白做过渡
+      return;
+    }
+    const pat = BGM_PATTERNS[patId];
     const f = pat[bgmStep % pat.length];
     bgmStep++;
     tone(f, 0.5, 'triangle', 0.018);
@@ -2258,6 +2265,20 @@ function render() {
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) e.draw();
 
+  /* 钓鱼涟漪（世界坐标，全程扩散） */
+  if (G.fishing && G.fishing.active) {
+    const f2 = facingTile();
+    const rx = f2.x * T + 8, ry = f2.y * T + 10;
+    for (let ring = 0; ring < 2; ring++) {
+      const rp = (waterT * 30 + ring * 11) % 22;
+      ctx.strokeStyle = 'rgba(200,230,255,' + Math.max(0, (0.5 - rp * 0.023)).toFixed(2) + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, rp, rp * 0.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   /* 粒子与飘字 */
   for (const p of parts) {
     ctx.fillStyle = p.color;
@@ -2314,6 +2335,18 @@ function render() {
     ctx.fillStyle = 'rgba(5,8,16,' + Math.min(1, G.fade * 2.5).toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
+  /* 矿洞第三层：紫色深渊雾 */
+  if (G.mode === 'cave' && (G.caveLevel || 1) >= 3) {
+    const fog = 0.10 + 0.04 * Math.sin(waterT * 1.2);
+    ctx.fillStyle = 'rgba(90,60,140,' + fog.toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+    for (let i = 0; i < 8; i++) {
+      const fx = (i * 79 + Math.floor(waterT * 14)) % VW;
+      const fy = (i * 43 + 20) % (VH - 20);
+      ctx.fillStyle = 'rgba(160,120,220,.12)';
+      ctx.fillRect(fx, fy, 14, 4);
+    }
+  }
   /* 钓鱼小游戏 UI */
   if (G.fishing && G.fishing.active) {
     const f = G.fishing;
@@ -2329,15 +2362,6 @@ function render() {
     ctx.fillStyle = '#cdd6e6';
     ctx.font = 'bold 11px monospace';
     ctx.fillText('🎣 指针进金色区间按 E！', bx - 10, by - 8);
-    /* 水面涟漪 */
-    const f2 = facingTile();
-    const rx = f2.x * T + 8 - camX, ry = f2.y * T + 10 - camY;
-    const rp = (waterT * 26) % 22;
-    ctx.strokeStyle = 'rgba(200,230,255,' + (0.5 - rp * 0.02).toFixed(2) + ')';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, rp, rp * 0.4, 0, 0, Math.PI * 2);
-    ctx.stroke();
   }
   /* 雨天雨丝 */
   if (G.raining && G.mode === 'surface') {
