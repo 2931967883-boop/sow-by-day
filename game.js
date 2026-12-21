@@ -340,6 +340,7 @@ const ACH = {
   silver_fish:   { name: '银鳞',     desc: '钓到稀有的银鱼' },
   fish10:        { name: '渔翁',     desc: '累计钓到 10 条鱼' },
   cook10:        { name: '大厨',     desc: '累计烹饪 10 道料理' },
+  speed10:       { name: '星速',     desc: '10 天内修复归星灯' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -1386,6 +1387,7 @@ function tryRepairLamp() {
   G.flashT = 1.1;            // 点亮瞬间全屏光效
   unlock('win');
   if (G.day <= 5) unlock('speed_win');
+  if (G.day <= 10) unlock('speed10');
   sfx('win');
   particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
   showPanel('⭐ 归星灯修复完成！',
@@ -2946,6 +2948,37 @@ function runSelfTest() {
       m += ' LAMPUP=' + (LAMP.lv === 2 && G.maxEnergy >= 120 ? 'OK' : 'FAIL(' + LAMP.lv + ')');
     } catch (err) {
       m += ' COOK/LAMP=EXC(' + err.message + ')';
+    }
+    /* 零到通关全流程（WINRUN）：资源策略 bot 复现通关路径 */
+    try {
+      G.mode = 'surface'; G.caveLevel = 1; G.day = 1; G.minute = 6 * 60;
+      G.energy = 100; G.hp = 20; G.coins = 50;
+      G.inv = { radSeed: 2 }; G.tools = { canBig: false, sword2: false };
+      G.discount = false; G.won = false; LAMP.repaired = false; LAMP.lv = 0;
+      objs.length = 0; genSurface();
+      G.ach = {};
+      let winDay = 0;
+      for (let d = 0; d < 12 && !G.won; d++) {
+        for (const o of objs.slice()) {
+          if (o.type === 'tree' || o.type === 'rock') {
+            if (o.type === 'tree') invAdd('wood', 3); else invAdd('stone', 2);
+            objs.splice(objs.indexOf(o), 1);
+          }
+        }
+        for (const o of caveObjs.slice()) {
+          if (o.type === 'oreCopper') { invAdd('copper', 2); caveObjs.splice(caveObjs.indexOf(o), 1); }
+          if (o.type === 'oreStar') { invAdd('stardust', 1); caveObjs.splice(caveObjs.indexOf(o), 1); }
+        }
+        while (invGet('copper') >= 3) { invTake('copper', 3); invAdd('ingot', 1); }
+        if (invGet('wood') >= 12 && invGet('ingot') >= 3 && invGet('stardust') >= 3) {
+          tryRepairLamp();
+          winDay = G.day;
+        }
+        if (!G.won) nextDay(false);
+      }
+      m += ' WINRUN=' + (G.won && winDay <= 10 ? 'OK(' + winDay + '天)' : 'FAIL(' + winDay + ')');
+    } catch (err) {
+      m += ' WINRUN=EXC(' + err.message + ')';
     }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
