@@ -2242,6 +2242,16 @@ function runSelfTest() {
     } catch (err) {
       m += ' ECON30=EXC(' + err.message + ')';
     }
+    /* 晕倒恢复：矿洞中晕倒 → 第二天在地面满状态醒来 */
+    try {
+      G.mode = 'cave'; G.caveLevel = 1;
+      G.hp = 20; G.coins = 60;
+      const d0 = G.day;
+      faint();
+      m += ' FAINT=' + (G.day === d0 + 1 && G.mode === 'surface' && G.hp === G.maxHp && G.coins === 50 ? 'OK' : 'FAIL');
+    } catch (err) {
+      m += ' FAINT=EXC(' + err.message + ')';
+    }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
   }
