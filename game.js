@@ -3484,6 +3484,8 @@ function runSelfTest() {
       rebuildActiveMobs();
       const g = mobs.find(x => x.type === 'ghost');
       if (g) {
+        mobs.length = 0;
+        mobsActive = [g];            // 隔离其他怪，确保攻击命中幽灵
         P.x = g.x; P.y = g.y + 4; P.dir = 1;
         let guard = 0;
         while (mobs.includes(g) && guard++ < 40) { attack(); P.atkCd = 0; }
