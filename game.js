@@ -2016,6 +2016,7 @@ function init() {
       <p>你是新来的守灯人。村里的<b>归星灯</b>熄了，山谷的夜晚越来越长。</p>
       <p><b style="color:var(--gold);">目标</b>：修复归星灯 —— 木材×12、铜锭×3、星屑×3。</p>
       <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
+      <p style="color:var(--dim);">矿洞入口在东北角山崖（地图右上），池塘在东南角可钓鱼，商店与村民家在西北角。</p>
       <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · 深夜 2 点前回家睡觉</p>
       <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
       e => { if (e.target.closest('button')) closePanels(); });
