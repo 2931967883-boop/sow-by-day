@@ -1376,6 +1376,13 @@ function updateHud() {
   document.getElementById('hud-coins').textContent = G.coins;
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
   document.getElementById('hud-cave-txt').textContent = '矿洞 L' + (G.caveLevel || 1) + '/3';
+  if (LAMP.repaired) {
+    document.getElementById('hud-goal-txt').textContent = '归星灯已点亮 ✨';
+  } else {
+    const wood = Math.min(1, invGet('wood') / 12), ingot = Math.min(1, invGet('ingot') / 3), star = Math.min(1, invGet('stardust') / 3);
+    const pct = Math.round((wood + ingot + star) / 3 * 100);
+    document.getElementById('hud-goal-txt').textContent = `修灯 ${pct}%（木${invGet('wood')}/12 锭${invGet('ingot')}/3 星${invGet('stardust')}/3）`;
+  }
   document.getElementById('hud-hp').textContent = Math.max(0, Math.round(G.hp));
   document.getElementById('hud-stam').style.width = Math.max(0, G.energy / G.maxEnergy * 100) + '%';
   const o = G.order;
