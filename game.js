@@ -561,7 +561,7 @@ const P = {
   x: 20 * T, y: 9 * T, dir: 0,   // 0下 1上 2左 3右
   walkT: 0, moving: false, atkCd: 0, hitT: 0,
   vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T - 4 },
-  idleT: 0, blinkT: 4, stepT: 0,
+  idleT: 0, blinkT: 4, stepT: 0, invuln: 0,
 };
 
 /* ---------------- 输入 ---------------- */
@@ -694,8 +694,10 @@ function spendEnergy(n) {
   return true;
 }
 function hurtPlayer(dmg, fromX, fromY) {
+  if (P.invuln > 0) return;            // 无敌帧：受伤后 0.8s 内不再受击
   G.hp -= dmg;
   P.hitT = 0.3;
+  P.invuln = 0.8;
   G.hurtFlash = 0.3;
   shake(3);
   floatText(P.x, P.y - 8, '-' + dmg, '#ff6b57');
@@ -895,7 +897,11 @@ function attack() {
       m.hp -= dmg;
       G.hitstop = 0.05;
       m.hitT = 0.2;
-      m.x += ox * 6; m.y += oy * 6;
+      const kx = m.x + ox * 6, ky = m.y + oy * 6;
+      /* 击退防穿墙 */
+      if (tileAt(curMap(), Math.floor(kx / T), Math.floor(ky / T)) !== TL.CAVEWALL) {
+        m.x = kx; m.y = ky;
+      }
       floatText(m.x, m.y - 6, '-' + dmg, '#ffffff');
       particles(m.x, m.y, '#ffd27f', 5);
       shake(2);
@@ -2385,6 +2391,7 @@ function update(dt) {
   /* 交互距离提示 */
   updateHint();
   P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
+  if (P.invuln > 0) P.invuln -= dt;
   updateBgm(dt);
   if (swingT > 0) swingT -= dt;
   if (G.actT > 0) G.actT -= dt;
