@@ -2264,6 +2264,11 @@ function tileCanvas(type, variant, frame) {
       for (let y = 1 + frame * 2; y < T; y += 6) c.fillRect(2, y, 9, 1);
       c.fillStyle = 'rgba(20,60,120,.3)';
       for (let y = 4 - frame * 2; y < T; y += 6) c.fillRect(4, y, 6, 1);
+      if (darkness() > 0.3 && (G.season || 0) !== 3) {
+        /* 夜晚月光波光 */
+        c.fillStyle = 'rgba(220,235,255,' + (0.25 + 0.2 * Math.sin(waterT * 3 + variant * 7)).toFixed(2) + ')';
+        c.fillRect((variant * 5) % 10, (variant * 3) % 10, 3, 1);
+      }
       if ((G.season || 0) === 3) {
         /* 冬季结冰 */
         c.fillStyle = 'rgba(230,240,250,.5)';
@@ -2630,11 +2635,21 @@ function render() {
     ctx.fillStyle = hm.shop ? '#a47148' : '#96582f';
     ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 2);
     /* 窗户 */
-    ctx.fillStyle = '#ffe9b0';
+    const night2 = darkness() > 0.2;
+    ctx.fillStyle = night2 ? '#ffd98a' : '#8a93a5';
     ctx.fillRect(rx + 8, ry + 8, 6, 5);
     ctx.fillRect(rx + 36, ry + 8, 6, 5);
-    ctx.fillStyle = '#8a5a3b';
+    ctx.fillStyle = night2 ? '#a47148' : '#5a4a30';
     ctx.fillRect(rx + 10, ry + 10, 2, 5); ctx.fillRect(rx + 38, ry + 10, 2, 5);
+    if (night2) {
+      /* 窗光外溢 */
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,200,110,.10)';
+      ctx.fillRect(rx + 5, ry + 5, 12, 10);
+      ctx.fillRect(rx + 33, ry + 5, 12, 10);
+      ctx.restore();
+    }
     /* 烟囱（冒烟动画） */
     if (!hm.shop) {
       ctx.fillStyle = '#5a6472';
@@ -3590,6 +3605,21 @@ function runSelfTest() {
       m += ' CHAL=' + (G.challenge.done && invGet('stardust') >= 1 ? 'OK' : 'FAIL');
     } catch (err) {
       m += ' CHAL=EXC(' + err.message + ')';
+    }
+    /* 60 天超长浸泡：长期状态稳定性 */
+    try {
+      G.mode = 'surface'; G.day = 1; G.minute = 6 * 60; G.energy = 100; G.hp = 20; G.coins = 50;
+      G.inv = { radSeed: 2 }; LAMP.repaired = false;
+      let ok60 = true;
+      for (let d = 0; d < 60; d++) {
+        nextDay(false);
+        if (!caves[0] || caves[0].t.length !== CW * CH) ok60 = false;
+        if (mobs.length > 60 || caveObjs.length > 120) ok60 = false;
+        if (G.day !== d + 2) ok60 = false;
+      }
+      m += ' SOAK60=' + (ok60 ? 'OK(60天)' : 'FAIL');
+    } catch (err) {
+      m += ' SOAK60=EXC(' + err.message + ')';
     }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
