@@ -536,8 +536,12 @@ function updateNpcs(dt) {
     const dx = n.tx - n.x, dy = n.ty - n.y;
     const d = Math.hypot(dx, dy);
     if (d > 2) {
+      n.moving = true;
       n.x += dx / d * Math.min(1.2, d * 0.5 * dt * 8);
       n.y += dy / d * Math.min(1.2, d * 0.5 * dt * 8);
+      n.walkT = (n.walkT || 0) + dt;
+    } else {
+      n.moving = false;
     }
   }
 }
@@ -2071,7 +2075,7 @@ function render() {
       drawShadow(n.x + 8, n.y + 14);
       const bob = Math.round(Math.sin(waterT * 2.2 + n.x) * 1);
       const bounce = n.bounce ? Math.sin((0.4 - n.bounce) / 0.4 * Math.PI) * -4 : 0;
-      drawChar(n.spr, n.x, n.y + bob + bounce, 0, (G.day + id.length) % 2, false, false);
+      drawChar(n.spr, n.x, n.y + bob + bounce, 0, n.walkT || 0, n.moving, false);
     } });
   }
   for (const mb of mobsActive) {
@@ -2349,6 +2353,9 @@ function update(dt) {
     if (P.stepT <= 0) {
       P.stepT = 0.33;
       if (G.mode === 'surface' && !MUTED) tone(95 + rnd() * 30, 0.05, 'triangle', 0.016);
+      /* 脚步尘土 */
+      const dust = G.mode === 'surface' ? '#a8b08a' : '#5a6472';
+      particles(P.x + 8, P.y + 15, dust, 1);
     }
   } else {
     const k2 = Math.min(1, dt * 18);           // 减速
