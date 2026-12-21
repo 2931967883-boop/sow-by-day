@@ -1309,6 +1309,7 @@ function deliverOrder() {
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
   G.dayStats.earned += reward;
+  G.totalEarned = (G.totalEarned || 0) + reward;
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
   const giver = o.item === 'copper' ? '老铁' : '青禾';
@@ -1415,6 +1416,7 @@ function onShopClick(e) {
     const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
     invTake(it, 1); G.coins += Math.round(G.prices[it] * priceMul);
     G.dayStats.earned += Math.round(G.prices[it] * priceMul);
+    G.totalEarned = (G.totalEarned || 0) + Math.round(G.prices[it] * priceMul);
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -1428,6 +1430,7 @@ function onShopClick(e) {
     G.inv[it] = 0;
     G.coins += total;
     G.dayStats.earned += total;
+    G.totalEarned = (G.totalEarned || 0) + total;
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -1489,7 +1492,7 @@ function openHelp() {
     <p><b>夜行工具</b>：建造菜单可做<b>火把</b>（木材×2，手持照明 60 秒）；ESC 打开暂停菜单（继续/帮助/音量/重开）。</p>
     <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
     <p style="margin-top:8px;border-top:2px solid #33405f;padding-top:8px;"><b style="color:var(--gold);">生涯统计</b>：
-      收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 已度过 ${G.day} 天</p>
+      收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 累计收入 ${G.totalEarned || 0} 金 ｜ 已度过 ${G.day} 天</p>
     <p style="margin-top:10px;color:var(--gold);border-top:2px solid #33405f;padding-top:8px;">🏆 成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
     ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button>
