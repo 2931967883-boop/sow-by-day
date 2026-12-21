@@ -399,6 +399,7 @@ const G = {
   state: 'title',   // title | play
   actT: 0, actType: null, hitstop: 0,
   flashT: 0,
+  thunderT: 0, thunderFlash: 0,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -561,6 +562,8 @@ function genCave(level = 1) {
       const x = 30 + Math.floor(r2() * 10), y = 16 + Math.floor(r2() * 10);
       if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
       setTile(cave, x, y, TL.STAIRS);
+      G.stairsPos = G.stairsPos || {};
+      G.stairsPos[level] = { x, y };
       placed++;
     }
   }
@@ -1156,6 +1159,10 @@ function nextDay(fainted) {
     evtMsg = '🌠 昨夜有流星雨，捡到 1 个星屑！';
   }
   if (evtRoll >= 0.12) G.raining = false;
+  if (G.raining) {
+    /* 随机雷闪 */
+    G.thunderT = 4 + rnd() * 7;
+  }
   if (evtMsg) toast(evtMsg);
   G.lastEvent = evtMsg;
   /* 洒水器 */
@@ -1823,7 +1830,19 @@ function updateHud() {
   document.getElementById('hud-time').innerHTML = (G.minute >= 19 * 60 || G.minute < 5 * 60 ? '🌙' : '☀️') + ' <b>' + fmtTime() + '</b>';
   document.getElementById('hud-coins').textContent = G.coins;
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
-  document.getElementById('hud-cave-txt').textContent = '矿洞 L' + (G.caveLevel || 1) + '/3';
+  if (G.mode === 'cave') {
+    const lv = G.caveLevel || 1;
+    /* 方向指引：出口在左上出生点，深梯随机 */
+    const px = Math.floor((P.x + 8) / T), py = Math.floor((P.y + 12) / T);
+    const exitArrow = (py < 6 && px < 7) ? '★' : (px <= 4 ? '←' : py <= 6 ? '↑' : '↖');
+    let stairArrow = '';
+    const sp = G.stairsPos && G.stairsPos[lv];
+    if (sp && lv < 3) {
+      stairArrow = (px < sp.x ? '→' : '←') + (py < sp.y ? '↓' : '↑');
+    }
+    document.getElementById('hud-cave-txt').textContent =
+      '矿洞 L' + lv + '/3 出口' + exitArrow + (stairArrow ? ' 深梯' + stairArrow : '');
+  }
   const guideSteps = [
     '锄一块地（面对草地按 E）',
     '播种（选中种子按 E）',
@@ -2515,6 +2534,11 @@ function render() {
     ctx.fillStyle = 'rgba(255,225,150,' + a.toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
+  /* 雷闪 */
+  if (G.thunderFlash > 0) {
+    ctx.fillStyle = 'rgba(235,240,255,' + (G.thunderFlash * 2.2).toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
 }
 function drawShadow(x, y) {
   ctx.fillStyle = 'rgba(0,0,0,.22)';
@@ -2616,6 +2640,15 @@ function update(dt) {
   if (G.fade > 0) G.fade -= dt;
   if (G.hurtFlash > 0) G.hurtFlash -= dt;
   if (G.flashT > 0) G.flashT -= dt;
+  if (G.thunderT > 0) {
+    G.thunderT -= dt;
+    if (G.thunderT <= 0) {
+      G.thunderFlash = 0.22;
+      G.thunderT = 5 + rnd() * 8;
+      tone(60, 0.5, 'sawtooth', 0.05, 35);
+    }
+  }
+  if (G.thunderFlash > 0) G.thunderFlash -= dt;
   waterT += dt;
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
