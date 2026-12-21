@@ -485,6 +485,7 @@ const G = {
   actT: 0, actType: null, hitstop: 0,
   flashT: 0,
   thunderT: 0, thunderFlash: 0,
+  meteorT: 0, meteorX: 0, meteorY: 0,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -2665,6 +2666,25 @@ function render() {
         ctx.closePath();
         ctx.fill();
       }
+    }
+    /* 夜空流星 */
+    if (darkness() > 0.5 && Math.random() < 0.004 && G.meteorT <= 0) {
+      G.meteorT = 0.9;
+      G.meteorX = 60 + Math.random() * (VW - 140);
+      G.meteorY = 10 + Math.random() * 70;
+    }
+    if (G.meteorT > 0) {
+      G.meteorT -= 0.016;
+      const mx = G.meteorX + (0.9 - G.meteorT) * 260;
+      const my = G.meteorY + (0.9 - G.meteorT) * 90;
+      ctx.strokeStyle = 'rgba(220,240,255,' + Math.min(0.8, G.meteorT * 2).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx - 14, my - 5);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
     }
   }
   if (shakeT > 0) {
