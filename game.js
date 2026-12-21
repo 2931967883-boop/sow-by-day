@@ -2672,6 +2672,13 @@ function render() {
       ctx.fillRect(rx + 20, ry - 8, 12, 8);
       ctx.fillStyle = '#8a5a3b'; ctx.fillRect(rx + 22, ry - 6, 8, 4);
     }
+    /* 雨天屋檐滴水 */
+    if (G.raining) {
+      const dripPhase = Math.floor(waterT * 2 + hm.x);
+      ctx.fillStyle = 'rgba(160,200,255,.55)';
+      if (dripPhase % 3 === 0) ctx.fillRect(rx + 6, ry - 6 + (waterT * 2 % 1) * 8, 1, 2);
+      if ((dripPhase + 2) % 4 === 0) ctx.fillRect(rx + 42, ry - 6 + ((waterT + 0.4) * 2 % 1) * 8, 1, 2);
+    }
     ctx.fillStyle = '#5a3a22';
     ctx.fillRect(rx + 20, ry + T, 8, 2);   // 门
     /* 屋顶积雪（冬季） */
