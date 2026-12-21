@@ -337,7 +337,11 @@ function rollPrices() {
 }
 /* 每日订单 */
 function rollOrder() {
-  const pool = [['radish', 2], ['radish', 3], ['tomato', 2], ['tomato', 3], ['berry', 1], ['berry', 2]];
+  /* 订单类型：作物 / 鱼 / 矿物（深夜订单多样性） */
+  const pool = [
+    ['radish', 2], ['radish', 3], ['tomato', 2], ['tomato', 3], ['berry', 1], ['berry', 2],
+    ['fish', 2], ['fish', 3], ['copper', 3], ['copper', 4],
+  ];
   const pick = pool[Math.floor(rnd() * pool.length)];
   G.order = { item: pick[0], need: pick[1], have: 0 };
   G.orderDone = false;
@@ -1725,6 +1729,43 @@ function particles(x, y, color, n, spMul) {
 function floatText(x, y, text, color) {
   floats.push({ x, y, text, color, t: 0, life: 1.1 });
 }
+/* 像素字体（5×7，仅 ASCII 段用像素字形，中文段回落系统字体） */
+const PIXFONT = {
+  '0': [14, 17, 19, 21, 25, 17, 14], '1': [4, 12, 4, 4, 4, 4, 14],
+  '2': [14, 17, 1, 2, 4, 8, 31], '3': [30, 1, 1, 14, 1, 1, 30],
+  '4': [2, 6, 10, 18, 31, 2, 2], '5': [31, 16, 30, 1, 1, 17, 14],
+  '6': [14, 16, 16, 30, 17, 17, 14], '7': [31, 1, 2, 4, 8, 8, 8],
+  '8': [14, 17, 17, 14, 17, 17, 14], '9': [14, 17, 17, 15, 1, 1, 14],
+  '+': [0, 4, 4, 31, 4, 4, 0], '-': [0, 0, 0, 31, 0, 0, 0],
+  'x': [0, 17, 10, 4, 10, 17, 0], '×': [0, 17, 10, 4, 10, 17, 0],
+  '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4],
+  '★': [4, 14, 31, 14, 4, 0, 0], '❤': [0, 10, 31, 31, 31, 14, 4],
+  '/': [1, 1, 2, 4, 8, 16, 16], '.': [0, 0, 0, 0, 0, 12, 12],
+};
+function drawFloatText(ctx, text, color, x, y) {
+  ctx.fillStyle = color;
+  const seg = { ascii: '', total: 0 };
+  const flush = () => { if (seg.ascii) { drawPxSeg(seg.ascii); seg.ascii = ''; } };
+  const drawPxSeg = (s) => {
+    for (let i = 0; i < s.length; i++) {
+      const g = PIXFONT[s[i]];
+      if (!g) { seg.total += 7; continue; }
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 5; c++) {
+          if (g[r] & (1 << (4 - c))) ctx.fillRect(x - 0 + seg.total + c * 2, y + r * 2, 2, 2);
+        }
+      }
+      seg.total += 12;
+    }
+  };
+  let cjk = '';
+  for (const ch of text) {
+    if (PIXFONT[ch]) { if (cjk) { ctx.font = 'bold 13px "Microsoft YaHei", monospace'; ctx.fillText(cjk, x + seg.total, y + 12); cjk = ''; } seg.ascii += ch; }
+    else { flush(); cjk += ch; }
+  }
+  flush();
+  if (cjk) { ctx.font = 'bold 13px "Microsoft YaHei", monospace'; ctx.fillText(cjk, x + seg.total, y + 12); }
+}
 
 /* ---------------- HUD ---------------- */
 const ICONS = {
@@ -2669,8 +2710,7 @@ function render() {
   for (const f of floats) {
     ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
     ctx.fillStyle = f.color;
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText(f.text, Math.round(f.x - ctx.measureText(f.text).width / 2), Math.round(f.y - f.t * 18));
+    drawFloatText(ctx, f.text, f.color, Math.round(f.x), Math.round(f.y - f.t * 18));
   }
   ctx.globalAlpha = 1;
   /* 鱼出水动画（世界坐标） */
