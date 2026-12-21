@@ -919,6 +919,26 @@ function nextDay(fainted) {
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     if (tileAt(map, x, y) === TL.SOILWET) setTile(map, x, y, TL.SOIL);
   }
+  /* 每日随机事件 */
+  const evtRoll = rnd();
+  let evtMsg = '';
+  if (evtRoll < 0.12) {
+    for (const o of objs) if (o.type === 'crop') { o.watered = true; }
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      if (tileAt(map, x, y) === TL.SOIL) setTile(map, x, y, TL.SOILWET);
+    }
+    evtMsg = '🌧 昨夜下雨，田地都浇透了！';
+  } else if (evtRoll < 0.2) {
+    const seeds = ['radSeed', 'tomSeed', 'berSeed'];
+    const g = seeds[Math.floor(rnd() * seeds.length)];
+    invAdd(g, 1);
+    evtMsg = '🎁 路过的行商留下一包' + CROPS[g].name + '种子！';
+  } else if (evtRoll < 0.26) {
+    invAdd('stardust', 1);
+    evtMsg = '🌠 昨夜有流星雨，捡到 1 个星屑！';
+  }
+  if (evtMsg) toast(evtMsg);
+  G.lastEvent = evtMsg;
   /* 洒水器 */
   for (const o of objs) {
     if (o.built && o.kind === 'sprinkler') {
@@ -946,6 +966,7 @@ function nextDay(fainted) {
   if (!location.hash.includes('selftest') && !fainted) {
     showPanel('☀️ 第 ' + G.day + ' 天 · 昨日结算',
       `<p>收获作物 <b>${rec.h}</b> 个，卖出赚了 <b>${rec.e}</b> 金币。</p>
+       ${G.lastEvent ? `<p style="color:var(--gold);">${G.lastEvent}</p>` : ''}
        <p style="color:var(--dim);">${G.festival ? '🎪 今天是集市日，所有收购价 ×1.5，囤货出手的好日子！' : '今日订单已刷新，看看青禾要什么。'}</p>
        <div class="row"><button class="btn" data-close="1">开始干活</button></div>`,
       e => { if (e.target.closest('button')) closePanels(); });
