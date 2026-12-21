@@ -2831,9 +2831,9 @@ function runSelfTest() {
     m += ' BGM=' + (BGM_PATTERNS.day.length > 0 ? 'OK' : 'FAIL');
     /* 钓鱼 */
     G.fishing = { active: true, pos: 0.5, dir: 1, spd: 0.85 };
-    const fish0 = invGet('fish');
+    const fish0 = invGet('fish') + invGet('silver');
     attemptFishing();
-    m += ' FISH=' + (invGet('fish') === fish0 + 1 ? 'OK' : 'FAIL');
+    m += ' FISH=' + (invGet('fish') + invGet('silver') === fish0 + 1 ? 'OK' : 'FAIL');
     G.fishing = { active: false, pos: 0, dir: 1, spd: 0 };
     /* 渲染非空 */
     G.fade = 0;
