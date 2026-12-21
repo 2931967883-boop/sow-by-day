@@ -2532,6 +2532,25 @@ function render() {
     }
     drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving, blink);
     ctx.restore();
+    /* 火把：头顶跳动的火焰 */
+    if (G.torchT > 0) {
+      const flick = Math.sin(waterT * 14) * 1;
+      const hx = Math.round(P.x + 7), hy = Math.round(P.y - 8);
+      ctx.fillStyle = '#e8913a';
+      ctx.fillRect(hx, hy + 2 + flick, 2, 4);
+      ctx.fillStyle = '#ffd27f';
+      ctx.fillRect(hx, hy + flick, 2, 3);
+      ctx.fillStyle = '#ffe9b0';
+      ctx.fillRect(hx + 1, hy - 1 + flick, 1, 1);
+      /* 暖光晕 */
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,160,60,.08)';
+      ctx.beginPath();
+      ctx.arc(hx + 1, hy + 2, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (swingT > 0) {
       const cx = P.x + 8, cy = P.y + 10;
       const a = P.dir === 0 ? Math.PI / 2 : P.dir === 1 ? -Math.PI / 2 : P.dir === 2 ? Math.PI : 0;
