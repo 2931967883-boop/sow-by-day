@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>昼耕夜掘 Sow by Day, Mine by Night · 像素农场×矿洞 原型</title>
+<style>
+:root{--gold:#e8b84b;--panel:#131a28;--line:#2a3550;--dim:#8b96ad;--txt:#e6eaf2;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{background:#0b0e14;color:var(--txt);font-family:"Microsoft YaHei","PingFang SC",monospace;overflow:hidden;}
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#07090d;}
+#cvwrap{position:relative;width:100%;max-width:1060px;aspect-ratio:16/9;}
+canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-rendering:pixelated;image-rendering:crisp-edges;}
+/* ---- HUD ---- */
+#hud{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:8px;pointer-events:none;z-index:5;}
+.chip{background:rgba(13,17,25,.82);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:13px;color:#cdd6e6;white-space:nowrap;}
+.chip b{color:var(--gold);}
+#hud-right{margin-left:auto;display:flex;gap:8px;}
+.bar{width:110px;height:8px;background:#262d3f;border-radius:4px;overflow:hidden;margin-top:3px;}
+.bar i{display:block;height:100%;transition:width .2s;}
+#hotbar{position:absolute;left:8px;bottom:8px;display:flex;gap:5px;pointer-events:auto;z-index:5;}
+.slot{width:46px;height:46px;background:rgba(13,17,25,.85);border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;}
+.slot:hover{border-color:var(--gold);}
+.slot.sel{outline:2px solid var(--gold);}
+.slot canvas{image-rendering:pixelated;}
+.slot .n{position:absolute;right:3px;bottom:1px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000;}
+#toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(19,26,40,.92);border:1px solid #3a4a70;color:var(--gold);border-radius:10px;padding:7px 18px;font-size:14px;z-index:6;transition:opacity .3s;pointer-events:none;}
+/* ---- 对话框/面板 ---- */
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:20;background:rgba(5,8,14,.55);}
+.overlay.on{display:flex;}
+.panel{background:linear-gradient(180deg,#1c2436,#121826);border:1px solid #33405f;border-radius:14px;padding:18px 24px;max-width:520px;width:92%;max-height:86%;overflow:auto;}
+.panel h2{font-size:19px;color:var(--gold);margin-bottom:8px;border-left:3px solid var(--gold);padding-left:10px;}
+.panel p{font-size:13.5px;color:#c6cedd;line-height:1.8;}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.btn{background:linear-gradient(135deg,#f0c866,#d9a83e);color:#231a05;font-weight:700;padding:8px 18px;border-radius:8px;border:0;cursor:pointer;font-size:13.5px;}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(232,184,75,.3);}
+.btn.ghost{background:#1a2334;color:#cdd6e6;border:1px solid var(--line);}
+.btn.ghost:hover{box-shadow:none;}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+.shoprow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:7px 12px;margin-top:8px;background:#161e2e;font-size:13.5px;}
+.shoprow .nm{color:#e6eaf2;}
+.shoprow .pr{color:var(--gold);font-size:12px;}
+.heart{color:#ff6b8a;font-size:12px;letter-spacing:1px;}
+.hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);font-size:12px;color:#8b96ad;z-index:6;pointer-events:none;}
+#dialog{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);width:82%;max-width:640px;background:rgba(13,17,25,.92);border:1px solid #3a4a70;border-radius:12px;padding:12px 16px;z-index:10;display:none;font-size:14px;line-height:1.8;}
+#dialog .who{color:var(--gold);font-weight:700;}
+#dialog .dlgbtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;}
+#touch{position:absolute;right:10px;bottom:10px;display:none;z-index:30;gap:6px;}
+#touch button{width:58px;height:44px;background:rgba(19,26,40,.85);border:1px solid var(--line);border-radius:9px;color:#cdd6e6;font-size:16px;}
+#touch .dpad{display:grid;grid-template-columns:repeat(3,44px);gap:4px;}
+@media(pointer:coarse){#touch{display:flex;flex-direction:column;align-items:flex-end;}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cvwrap">
+    <canvas id="game" width="480" height="270"></canvas>
+    <div id="hud">
+      <div class="chip" id="hud-day">第 <b>1</b> 天</div>
+      <div class="chip" id="hud-time">⏱ <b>06:00</b></div>
+      <div class="chip">💰 <b id="hud-coins">0</b></div>
+      <div class="chip" id="hud-order">📜 <span id="hud-order-txt">—</span></div>
+      <div id="hud-right">
+        <div class="chip">❤️<b id="hud-hp">20</b></div>
+        <div class="chip">⚡ <div class="bar"><i id="hud-stam" style="background:#5fd68b;width:100%"></i></div></div>
+      </div>
+    </div>
+    <div id="hotbar"></div>
+    <div id="dialog"></div>
+    <div id="toast"></div>
+    <div class="hint" id="hint">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃东西 · G 送礼</div>
+    <div class="overlay" id="ovl"><div class="panel" id="panel"></div></div>
+    <div id="touch">
+      <div class="dpad">
+        <button data-k="up">▲</button>
+        <div></div><div></div>
+        <button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button data-k="act" style="width:80px;">互动</button>
+        <button data-k="atk" style="width:80px;">攻击</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/*__GAME__*/
+</script>
+</body>
+</html>
