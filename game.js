@@ -372,6 +372,7 @@ const ACH = {
   lamp_lv2:      { name: '星火',     desc: '归星灯升级至星火' },
   lamp_lv3:      { name: '星辉',     desc: '归星灯升级至星辉' },
   lamp_lv4:      { name: '永恒',     desc: '归星灯升至最高级' },
+  first_torch:   { name: '举火',     desc: '第一次点燃火把' },
   silver_fish:   { name: '银鳞',     desc: '钓到稀有的银鱼' },
   fish10:        { name: '渔翁',     desc: '累计钓到 10 条鱼' },
   cook10:        { name: '大厨',     desc: '累计烹饪 10 道料理' },
@@ -918,7 +919,8 @@ function interact() {
 }
 function startFishing() {
   if (G.fishing && G.fishing.active) return;
-  G.fishing = { active: true, pos: 0.5, dir: 1, spd: 0.85 };
+  const spd = 0.85 + Math.min(0.45, (G.fishStreak || 0) * 0.06);
+  G.fishing = { active: true, pos: 0.5, dir: 1, spd };
   toast('🎣 钓鱼中：指针进金色区间按 E 收线；停在中线附近有概率钓到银鱼（ESC 放弃）');
   sfx('water');
 }
@@ -934,6 +936,7 @@ function attemptFishing() {
     invAdd(rare ? 'silver' : 'fish', 1);
     unlock('fisher');
     G.fishCount = (G.fishCount || 0) + 1;
+    G.fishStreak = (G.fishStreak || 0) + 1;
     if (G.fishCount >= 10) unlock('fish10');
     if (rare) { unlock('silver_fish'); floatText(P.x, P.y - 8, '+银鱼！', '#d9e2f2'); sfx('win'); toast('✨ 稀有！钓到一条银鱼！'); }
     else { floatText(P.x, P.y - 8, '+小鱼', '#5fb8ff'); sfx('harvest'); toast('钓到一条小鱼！'); }
@@ -941,6 +944,7 @@ function attemptFishing() {
     const f3 = facingTile();
     fishJumps.push({ x: f3.x * T + 8, y: f3.y * T + 4, t: 0, img: ICONS[rare ? 'silver' : 'fish'] });
   } else {
+    G.fishStreak = 0;
     sfx('miss');
     toast('鱼儿跑了……');
   }
@@ -1396,6 +1400,7 @@ const BUILDS = {
   lamp:      { name: '灯柱', cost: { wood: 3, stardust: 1 }, w: 1, h: 1, light: true },
   sprinkler: { name: '洒水器', cost: { ingot: 2 }, w: 1, h: 1 },
   oven:      { name: '石炉',   cost: { stone: 5, wood: 5 }, w: 1, h: 1, solid: true },
+  torch:     { name: '火把（手持 60 秒照明）', cost: { wood: 2 }, instant: true },
 };
 function openBuild() {
   if (G.mode !== 'surface') { toast('只能在地面建造'); return; }
@@ -1472,6 +1477,17 @@ function cookRecipe(id) {
 }
 function placeBuild(kind) {
   const b = BUILDS[kind];
+  if (b.instant) {
+    /* 即时道具：火把 */
+    for (const [it, n] of Object.entries(b.cost)) {
+      if (!invTake(it, n)) { toast('材料不足：' + ITEMS[it].name + '×' + n); return; }
+    }
+    G.torchT = (G.torchT || 0) + 60;
+    sfx('build');
+    toast('🔥 火把燃起（60 秒照明），叠加：' + Math.round(G.torchT) + ' 秒');
+    unlock('first_torch');
+    return;
+  }
   const f = facingTile();
   if (tileAt(map, f.x, f.y) !== TL.GRASS) { toast('只能建在草地上'); return; }
   if (cropAt(f.x, f.y) || objAtFacing()) { toast('这里已经有东西了'); return; }
@@ -1891,6 +1907,13 @@ function updateHud() {
   document.getElementById('hud-time').innerHTML = (G.minute >= 19 * 60 || G.minute < 5 * 60 ? '🌙' : '☀️') + ' <b>' + fmtTime() + '</b>';
   document.getElementById('hud-coins').textContent = G.coins;
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
+  const torchEl = document.getElementById('hud-torch');
+  if (G.torchT > 0) {
+    torchEl.style.display = '';
+    document.getElementById('hud-torch-txt').textContent = Math.ceil(G.torchT) + 's';
+  } else {
+    torchEl.style.display = 'none';
+  }
   if (G.mode === 'cave') {
     const lv = G.caveLevel || 1;
     /* 方向指引：出口在左上出生点，深梯随机 */
@@ -2609,7 +2632,7 @@ function render() {
     lc.fillRect(0, 0, VW, VH);
     lc.globalCompositeOperation = 'destination-out';
     const lights = [];
-    lights.push([P.x + 8 - camX, P.y + 10 - camY, G.mode === 'cave' ? 70 : 85]);
+    lights.push([P.x + 8 - camX, P.y + 10 - camY, (G.mode === 'cave' ? 70 : 85) + (G.torchT > 0 ? 55 : 0)]);
     if (G.mode === 'surface') {
       for (const o of objs) if (o.built && o.kind === 'lamp') lights.push([o.x + 8 - camX, o.y + 8 - camY, 90]);
       if (LAMP.repaired) lights.push([LAMP.x + 8 - camX, LAMP.y + 8 - camY, 130 + ((LAMP.lv || 1) >= 4 ? 40 : 0)]);
@@ -2840,6 +2863,7 @@ function update(dt) {
   if (swingT > 0) swingT -= dt;
   if (G.actT > 0) G.actT -= dt;
   if (G.harvestT > 0) { G.harvestT -= dt; if (G.harvestT <= 0) G.harvestStreak = 0; }
+  if (G.torchT > 0) G.torchT -= dt;
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
   if (G.sleepT > 0) {
