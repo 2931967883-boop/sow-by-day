@@ -120,6 +120,7 @@ const ITEMS = {
   copper:   { name: '铜矿',   icon: 'copper', base: 6 },
   ingot:    { name: '铜锭',   icon: 'ingot',  base: 25 },
   stardust: { name: '星屑',   icon: 'stardust', base: 60 },
+  fish:     { name: '小鱼',   icon: 'fish',     base: 30 },
 };
 const CROPS = {
   radSeed: { name: '萝卜', item: 'radish', stages: 3, grow: 2 },   // 2 天熟
@@ -334,6 +335,7 @@ const ACH = {
   win:           { name: '守灯人', desc: '修复归星灯' },
   speed_win:     { name: '灯火神速', desc: '5 天内修复归星灯' },
   full_hearts:   { name: '万人迷', desc: '三位村民好感全部 5♥' },
+  fisher:        { name: '愿者上钩', desc: '第一次钓到鱼' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -559,9 +561,15 @@ addEventListener('keydown', e => {
   if (k === 'KeyH') openHelp();
   if (k === 'KeyF') eatSelected();
   if (k === 'KeyG') openGift();
-  if (k === 'KeyE' || k === 'Enter') interact();
+  if (k === 'KeyE' || k === 'Enter') {
+    if (G.fishing && G.fishing.active) attemptFishing();
+    else interact();
+  }
   if (k === 'KeyJ' || k === 'Space') { e.preventDefault(); attack(); }
-  if (k === 'Escape') closePanels();
+  if (k === 'Escape') {
+    if (G.fishing && G.fishing.active) { G.fishing.active = false; toast('收竿了'); }
+    closePanels();
+  }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -683,6 +691,8 @@ function interact() {
   /* 睡觉（自家门前，面向门） */
   const onDoor = (f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6);
   if (onDoor) { sleep(); return; }
+  /* 钓鱼（面向水面） */
+  if (t === TL.WATER && G.mode === 'surface') { startFishing(); return; }
 
   if (G.mode !== 'surface') { toast('这里没有可交互的东西'); return; }
   if (t !== TL.GRASS && t !== TL.SOIL && t !== TL.SOILWET && t !== TL.PATH) return;
@@ -731,6 +741,28 @@ function interact() {
     addObj({ x: f.x * T, y: f.y * T, type: 'crop', seed, stage: 0, watered: false, solid: false });
     sfx('plant');
     floatText(f.x * T + 8, f.y * T, '播种', '#cdd6e6');
+  }
+}
+function startFishing() {
+  if (G.fishing && G.fishing.active) return;
+  G.fishing = { active: true, pos: 0.5, dir: 1, spd: 0.85 };
+  toast('🎣 钓鱼中：指针进入金色区间时按 E 收线（ESC 放弃）');
+  sfx('water');
+}
+function attemptFishing() {
+  const f = G.fishing;
+  if (!f || !f.active) return;
+  f.active = false;
+  spendEnergy(1);
+  if (Math.abs(f.pos - 0.5) <= 0.16) {
+    invAdd('fish', 1);
+    unlock('fisher');
+    floatText(P.x, P.y - 8, '+小鱼', '#5fb8ff');
+    sfx('harvest');
+    toast('钓到一条小鱼！');
+  } else {
+    sfx('water');
+    toast('鱼儿跑了……');
   }
 }
 
@@ -990,7 +1022,7 @@ function openShop(id) {
     ['tomSeed', '番茄种子'],
     ['berSeed', '星莓种子'],
   ];
-  const sellable = ['radish', 'tomato', 'berry', 'wood', 'stone', 'copper', 'stardust'];
+  const sellable = ['radish', 'tomato', 'berry', 'fish', 'wood', 'stone', 'copper', 'stardust'];
   let html = `<p>${seller.name}的货架（金币 <b>${G.coins}</b>）</p>`;
   if (id === 'qinghe') {
     for (const [it, nm] of seedRows) {
@@ -1348,6 +1380,19 @@ const ICONS = {
     '...ggggggg.....',
     '....ggggg......',
   ], { g: '#8a93a5', w: '#c9d2e0' }),
+  fish: mkSpr([
+    '....bbbb........',
+    '...bbbbbb.......',
+    '..bbbbbbbb......',
+    '.bbbbbbbbbb.....',
+    '.bbbbbbbbbbbb...',
+    '..bbbbbbbbbbbb..',
+    '...bbbbbbbbb....',
+    '.....bbbbbb.....',
+    '......bbbb......',
+    '.......bb.......',
+    '..e.............',
+  ], { b: '#5fb8ff', e: '#1a3a58' }),
 };
 
 const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'wood', 'stardust'];
@@ -1798,6 +1843,22 @@ function render() {
     ctx.fillStyle = 'rgba(5,8,16,' + Math.min(1, G.fade * 2.5).toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
+  /* 钓鱼小游戏 UI */
+  if (G.fishing && G.fishing.active) {
+    const f = G.fishing;
+    const bx = VW / 2 - 70, by = VH - 52, bw = 140;
+    ctx.fillStyle = 'rgba(13,17,25,.85)';
+    ctx.fillRect(bx - 14, by - 22, bw + 28, 46);
+    ctx.fillStyle = '#262d3f';
+    ctx.fillRect(bx, by, bw, 12);
+    ctx.fillStyle = 'rgba(232,184,75,.35)';
+    ctx.fillRect(bx + bw * 0.34, by, bw * 0.32, 12);
+    ctx.fillStyle = '#e8b84b';
+    ctx.fillRect(bx + f.pos * bw - 3, by - 4, 6, 20);
+    ctx.fillStyle = '#cdd6e6';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('🎣 指针进金色区间按 E！', bx - 10, by - 8);
+  }
 }
 const lightCv = document.createElement('canvas');
 
@@ -1816,6 +1877,13 @@ function drawChar(spr, x, y, dir, walkT, moving) {
 /* ---------------- 主循环 ---------------- */
 let lastT = performance.now();
 function update(dt) {
+  /* 钓鱼小游戏：指针往返，冻结世界 */
+  if (G.fishing && G.fishing.active) {
+    const f = G.fishing;
+    f.pos += f.dir * f.spd * dt;
+    if (f.pos > 1 || f.pos < 0) { f.dir *= -1; f.pos = Math.max(0, Math.min(1, f.pos)); }
+    return;
+  }
   /* 时间 */
   G.minute += dt * G.timeSpeed;
   if (G.minute >= 26 * 60) { faint(); return; }
@@ -2059,6 +2127,12 @@ function runSelfTest() {
     unlock('first_harvest');
     m += ' ACH=' + (G.ach.first_harvest ? 'OK' : 'FAIL');
     m += ' BGM=' + (BGM_PATTERNS.day.length > 0 ? 'OK' : 'FAIL');
+    /* 钓鱼 */
+    G.fishing = { active: true, pos: 0.5, dir: 1, spd: 0.85 };
+    const fish0 = invGet('fish');
+    attemptFishing();
+    m += ' FISH=' + (invGet('fish') === fish0 + 1 ? 'OK' : 'FAIL');
+    G.fishing = { active: false, pos: 0, dir: 1, spd: 0 };
     /* 渲染非空 */
     G.fade = 0;
     render();
