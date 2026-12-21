@@ -3662,6 +3662,18 @@ function runSelfTest() {
     } catch (err) {
       m += ' SOAK60=EXC(' + err.message + ')';
     }
+    /* 火把：即时道具与照明计时 */
+    try {
+      G.mode = 'surface';
+      G.torchT = 0;
+      invAdd('wood', 2);
+      placeBuild('torch');
+      const t0 = G.torchT;
+      placeBuild('torch');
+      m += ' TORCH=' + (t0 === 60 && G.torchT === 120 ? 'OK' : 'FAIL(' + G.torchT + ')');
+    } catch (err) {
+      m += ' TORCH=EXC(' + err.message + ')';
+    }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
   }
