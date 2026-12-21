@@ -1173,6 +1173,7 @@ function attack() {
       m.hp -= dmg;
       G.hitstop = 0.05;
       m.hitT = 0.2;
+      if (m.type === 'ghost') tone(880, 0.12, 'sine', 0.04, 640);   // 鬼叫
       const kx = m.x + ox * 6, ky = m.y + oy * 6;
       /* 击退防穿墙 */
       if (tileAt(curMap(), Math.floor(kx / T), Math.floor(ky / T)) !== TL.CAVEWALL) {
