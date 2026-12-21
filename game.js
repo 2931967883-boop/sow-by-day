@@ -2537,6 +2537,13 @@ function render() {
     ctx.fillStyle = 'rgba(235,240,255,' + (G.thunderFlash * 2.2).toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
+  /* 低血量警告：红色脉冲边框 */
+  if (G.hp <= 5 && G.hp > 0) {
+    const pulse = 0.25 + 0.2 * Math.sin(waterT * 6);
+    ctx.strokeStyle = 'rgba(220,50,40,' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(0, 0, VW, VH);
+  }
 }
 function drawShadow(x, y) {
   ctx.fillStyle = 'rgba(0,0,0,.22)';
