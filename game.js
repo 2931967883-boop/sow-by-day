@@ -1542,6 +1542,7 @@ const BGM_PATTERNS = {
   night: [392.00, 466.16, 523.25, 466.16, 349.23, 466.16, 523.25, 392.00],
   cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
   cave3: [130.81, 155.56, 174.61, 155.56, 116.54, 130.81, 155.56, 116.54],
+  winter: [349.23, 415.30, 466.16, 415.30, 311.13, 415.30, 466.16, 349.23],
 };
 let bgmStep = 0, bgmTimer = 0;
 let bgmPat = '';
@@ -1551,7 +1552,8 @@ function updateBgm(dt) {
   bgmTimer -= dt;
   if (bgmTimer <= 0) {
     bgmTimer = 0.42;
-    const patId = G.mode === 'cave' ? ((G.caveLevel || 1) >= 3 ? 'cave3' : 'cave') : (darkness() > 0.3 ? 'night' : 'day');
+    const patId = G.mode === 'cave' ? ((G.caveLevel || 1) >= 3 ? 'cave3' : 'cave') :
+      ((G.season || 0) === 3 ? 'winter' : (darkness() > 0.3 ? 'night' : 'day'));
     if (patId !== bgmPat) {
       bgmPat = patId;
       bgmTimer = 0.5;      // 切换时留半拍空白做过渡
@@ -2580,6 +2582,15 @@ function update(dt) {
     if (camX > maxX) camX = 0;
     camY = Math.max(0, Math.min(mapH() * T - VH, 130));
     waterT += dt;
+    if (Math.random() < 0.1) {
+      /* 标题画面飘叶粒子 */
+      particles(camX + Math.random() * VW, -4, ['#e09158', '#c96a3a', '#d9b968'][Math.floor(rnd() * 3)], 1);
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.02;
+      if (p.t > p.life) parts.splice(i, 1);
+    }
     updateHud();
     return;
   }
