@@ -895,7 +895,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 function openPause() {
   showPanel('⏸ 暂停', `
-    <p style="color:var(--dim);">第 ${G.day} 天 · ${seasonPal().icon} ${seasonPal().name}季${G.festival ? ' · 🎪 集市日' : ''}</p>
+    <p style="color:var(--dim);">第 ${G.day} 天 · ${seasonPal().icon} ${seasonPal().name}季${G.festival ? ' · 🎪 集市日' : ''} · v1.0.0</p>
     <div class="row"><button class="btn" data-continue="1">▶ 继续游戏</button></div>
     <div class="row"><button class="btn ghost" data-help="1">📖 帮助</button>
     <button class="btn ghost" data-mute="1">${MUTED ? '🔇 取消静音' : '🔊 静音'}</button></div>
