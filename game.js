@@ -276,6 +276,8 @@ const G = {
   talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
   festival: false, orderCount: 0, buildCount: 0, ach: {},
   dayStats: { harvested: 0, earned: 0 },
+  guide: 0,   // 新手引导：0锄地 1播种 2浇水 3与青禾说话 4睡觉 5完成
+  fishCount: 0, cookCount: 0,
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 4,  // 每分钟真实 0.25s
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
   state: 'title',   // title | play
@@ -770,6 +772,7 @@ function interact() {
     } else if (t !== TL.SOILWET) {
       if (!spendEnergy(1)) return;
       G.actT = 0.32; G.actType = 'can';
+      if (G.guide === 2) { G.guide = 3; guideToast(); }
       const rngW = G.tools.canBig ? 1 : 0;
       for (let dy = -rngW; dy <= rngW; dy++) for (let dx = -rngW; dx <= rngW; dx++) {
         const tx = f.x + dx, ty = f.y + dy;
@@ -789,6 +792,7 @@ function interact() {
     if (!spendEnergy(2)) return;
     setTile(m, f.x, f.y, TL.SOIL);
     G.actT = 0.32; G.actType = 'hoe';
+    if (G.guide === 0) { G.guide = 1; guideToast(); }
     particles(f.x * T + 8, f.y * T + 10, '#a47148', 6);
     sfx('till');
   } else if (t === TL.SOIL || t === TL.SOILWET) {
@@ -798,6 +802,7 @@ function interact() {
     if (!invTake(seed, 1)) { toast('这种种子用完了，去青禾那里买'); return; }
     addObj({ x: f.x * T, y: f.y * T, type: 'crop', seed, stage: 0, watered: false, solid: false });
     G.actT = 0.25; G.actType = 'plant';
+    if (G.guide === 1) { G.guide = 2; guideToast(); }
     sfx('plant');
     floatText(f.x * T + 8, f.y * T, '播种', '#cdd6e6');
   }
@@ -972,7 +977,20 @@ function updatePlayerAnim(dt) {
 /* ---------------- 睡觉与日期推进 ---------------- */
 function sleep() {
   if (G.minute < 19 * 60) toast('天还早，去干活吧（天黑后再睡）');
-  else { sfx('sleep'); nextDay(false); }
+  else {
+    sfx('sleep');
+    if (G.guide === 4) { G.guide = 5; }
+    nextDay(false);
+  }
+}
+function guideToast() {
+  const steps = [
+    '🎯 第一步完成！按 1 选择萝卜种子，在耕好的地上播种',
+    '🎯 第二步完成！再按 E 给种子浇水',
+    '🎯 第三步完成！去西北角和青禾说话（E）',
+    '🎯 第四步完成！天黑了回家睡觉（自家门前按 E），也可以先去东北角矿洞看看',
+  ];
+  toast(steps[G.guide - 1] || '');
 }
 function nextDay(fainted) {
   G.day++;
@@ -1056,6 +1074,7 @@ function nextDay(fainted) {
 function talk(id) {
   const npc = NPCS[id];
   if (G.pause) return;
+  if (id === 'qinghe' && G.guide === 3) { G.guide = 4; guideToast(); }
   if (!G.talked[id]) {
     G.talked[id] = true;
     if (G.hearts[id] < 5) G.hearts[id]++;
@@ -1659,6 +1678,20 @@ function updateHud() {
   document.getElementById('hud-coins').textContent = G.coins;
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
   document.getElementById('hud-cave-txt').textContent = '矿洞 L' + (G.caveLevel || 1) + '/3';
+  const guideSteps = [
+    '锄一块地（面对草地按 E）',
+    '播种（选中种子按 E）',
+    '给种子浇水（按 E）',
+    '去西北角和青禾说话',
+    '天黑后回家睡觉（门前按 E）',
+  ];
+  const gEl = document.getElementById('hud-guide');
+  if (G.guide < 5 && !LAMP.repaired) {
+    gEl.style.display = '';
+    document.getElementById('hud-guide-txt').textContent = guideSteps[G.guide];
+  } else {
+    gEl.style.display = 'none';
+  }
   if (LAMP.repaired) {
     const lv = LAMP.lv || 1;
     if (lv >= LAMP_LV.length) {
@@ -1728,6 +1761,7 @@ function save() {
       won: G.won, discount: G.discount, lamp: LAMP.repaired, lampLv: LAMP.lv || 1,
       ach: G.ach, orderCount: G.orderCount, buildCount: G.buildCount,
       dayStats: G.dayStats,
+      guide: G.guide, fishCount: G.fishCount || 0, cookCount: G.cookCount || 0,
       npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
       crops: objs.filter(o => o.type === 'crop').map(o => ({ x: o.x, y: o.y, seed: o.seed, stage: o.stage, watered: o.watered, yield: o.yield })),
       built: objs.filter(o => o.built).map(o => ({ x: o.x, y: o.y, kind: o.kind })),
@@ -1744,6 +1778,9 @@ function load() {
       orderDone: s.orderDone, won: s.won, discount: s.discount,
       ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0,
       dayStats: s.dayStats || { harvested: 0, earned: 0 } });
+    G.guide = s.guide || 0;
+    G.fishCount = s.fishCount || 0;
+    G.cookCount = s.cookCount || 0;
     LAMP.repaired = s.lamp;
     LAMP.lv = s.lampLv || (s.lamp ? 1 : 0);
     const gifts = s.npcGifts || {};
