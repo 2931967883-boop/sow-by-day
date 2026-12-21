@@ -377,10 +377,12 @@ const ACH = {
   fish10:        { name: '渔翁',     desc: '累计钓到 10 条鱼' },
   cook10:        { name: '大厨',     desc: '累计烹饪 10 道料理' },
   speed10:       { name: '星速',     desc: '10 天内修复归星灯' },
+  all10:         { name: '十全十美', desc: '解锁 10 个成就' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
   G.ach[id] = true;
+  if (Object.values(G.ach).filter(Boolean).length >= 10 && !G.ach.all10) unlock('all10');
   toast('🏆 成就解锁：' + ACH[id].name);
   sfx('gift');
   const b = document.getElementById('ach-banner');
