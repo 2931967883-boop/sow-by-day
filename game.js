@@ -3666,7 +3666,7 @@ function runSelfTest() {
     try {
       G.mode = 'surface';
       G.torchT = 0;
-      invAdd('wood', 2);
+      invAdd('wood', 4);
       placeBuild('torch');
       const t0 = G.torchT;
       placeBuild('torch');
