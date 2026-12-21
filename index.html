@@ -580,7 +580,14 @@ function interact() {
       toast('还没成熟，明天再来看看');
     } else if (t !== TL.SOILWET) {
       if (!spendEnergy(1)) return;
-      setTile(m, f.x, f.y, TL.SOILWET);
+      const rngW = G.tools.canBig ? 1 : 0;
+      for (let dy = -rngW; dy <= rngW; dy++) for (let dx = -rngW; dx <= rngW; dx++) {
+        const tx = f.x + dx, ty = f.y + dy;
+        if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+        if (tileAt(m, tx, ty) === TL.SOIL) setTile(m, tx, ty, TL.SOILWET);
+        const c2 = cropAt(tx, ty);
+        if (c2) c2.watered = true;
+      }
       crop.watered = true;
       particles(f.x * T + 8, f.y * T + 10, '#5fb8ff', 6);
       sfx('water');
@@ -1775,6 +1782,44 @@ function runSelfTest() {
       m += ' SOAK=' + (G.day === day1 + 25 ? 'OK' : 'FAIL');
     } catch (err) {
       m += ' SOAK=EXC(' + err.message + ')';
+    }
+    /* 大铜壶 3×3 浇水 */
+    G.tools.canBig = true;
+    setTile(map, 14, 21, TL.SOIL);
+    addObj({ x: 14 * T, y: 21 * T, type: 'crop', seed: 'tomSeed', stage: 0, watered: false, solid: false });
+    P.x = 14 * T; P.y = 21 * T + 8; P.dir = 1;
+    G.mode = 'surface';
+    interact();
+    const w3 = cropAt(14, 21);
+    m += ' CANBIG=' + (w3 && w3.watered ? 'OK' : 'FAIL');
+    /* 经济可行性：脚本策略跑完整通关路径 */
+    try {
+      for (const o of objs.slice()) if (o.type === 'crop') removeCrop(o);
+      let days = 0;
+      for (let d = 0; d < 20; d++) {
+        days++;
+        /* 采集地表资源 */
+        for (const o of objs.slice()) {
+          if (o.type === 'tree' || o.type === 'rock') {
+            const drops = o.type === 'tree' ? [['wood', 3]] : [['stone', 2]];
+            for (const [id, n] of drops) invAdd(id, n);
+            objs.splice(objs.indexOf(o), 1);
+          }
+        }
+        /* 下矿采集 */
+        for (const o of caveObjs.slice()) {
+          if (o.type === 'oreCopper') { invAdd('copper', 2); caveObjs.splice(caveObjs.indexOf(o), 1); }
+          if (o.type === 'oreStar') { invAdd('stardust', 1); caveObjs.splice(caveObjs.indexOf(o), 1); }
+        }
+        /* 冶炼 */
+        while (invGet('copper') >= 3) { invTake('copper', 3); invAdd('ingot', 1); }
+        if (invGet('wood') >= 12 && invGet('ingot') >= 3 && invGet('stardust') >= 3) break;
+        nextDay(false);
+      }
+      const canWin = invGet('wood') >= 12 && invGet('ingot') >= 3 && invGet('stardust') >= 3;
+      m += ' ECON=' + (canWin ? 'OK(' + days + '天)' : 'FAIL');
+    } catch (err) {
+      m += ' ECON=EXC(' + err.message + ')';
     }
     /* 渲染非空 */
     render();
