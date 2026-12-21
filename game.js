@@ -1987,7 +1987,7 @@ function updateHint() {
   }
   if (txt !== hintTxt) {
     hintTxt = txt;
-    document.getElementById('hint').textContent = txt || 'WASD 移动 · E 互动 · J 攻击 · B 建造 · F 吃东西 · G 送礼';
+    document.getElementById('hint').textContent = txt || 'WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助';
   }
 }
 
