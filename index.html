@@ -1844,8 +1844,15 @@ function ac() {
   if (AC && AC.state === 'suspended') AC.resume();
   return AC;
 }
+const toneTs = [];
 function tone(f, dur, type, vol, slide) {
   if (MUTED) return;
+  /* 并发保护：200ms 窗口内限流，低音量音效先让路 */
+  const now = performance.now();
+  for (let i = toneTs.length - 1; i >= 0; i--) if (now - toneTs[i] > 200) toneTs.splice(i, 1);
+  if (toneTs.length > 20 && (vol || 0.06) < 0.04) return;
+  if (toneTs.length > 40) return;
+  toneTs.push(now);
   const c = ac();
   if (!c) return;
   const o = c.createOscillator(), g = c.createGain();
