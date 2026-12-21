@@ -2250,6 +2250,11 @@ function tileCanvas(type, variant, frame) {
       c.fillStyle = '#6b4530';
       for (let y = 2 + variant % 2; y < T; y += 4) c.fillRect(0, y, T, 1);
       dot(6, '#a47148');
+      if (G.raining) {
+        /* 雨天积水反光 */
+        c.fillStyle = 'rgba(160,200,255,' + (0.10 + 0.06 * Math.sin(waterT * 4 + variant * 3)).toFixed(2) + ')';
+        c.fillRect(3, 5, 4, 2); c.fillRect(10, 11, 3, 1);
+      }
       break;
     case TL.SOILWET:
       c.fillStyle = '#54382a';
@@ -2473,6 +2478,12 @@ function drawCrop(o, c) {
   const x = o.x, y = o.y;
   const s = o.stage, def = CROPS[o.seed], max = def.stages - 1;
   const ripe = s >= max;
+  /* 成熟闪光提示（防漏收） */
+  if (ripe && (G.season || 0) !== 3) {
+    const tw = 0.25 + 0.3 * Math.abs(Math.sin(waterT * 2.2 + x));
+    c.fillStyle = 'rgba(255,255,220,' + tw.toFixed(2) + ')';
+    c.fillRect(x + 6, y + 1, 4, 2);
+  }
   if (o.seed === 'radSeed') {
     c.fillStyle = '#5cab42';
     c.fillRect(x + 5, y + 10, 6, 2); c.fillRect(x + 4, y + 8, 2, 4); c.fillRect(x + 10, y + 8, 2, 4);
