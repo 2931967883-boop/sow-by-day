@@ -1115,6 +1115,12 @@ function mineObj(o) {
   shake(1);
   particles(o.x + 8, o.y + 8, o.type === 'tree' ? '#5cab42' : '#9aa4b2', 4);
   sfx(o.type === 'tree' ? 'chop' : o.type === 'rock' ? 'rock' : 'pick');
+  if (G.mode === 'cave') {
+    /* 矿洞回响 */
+    const echoF = o.type === 'rock' ? 320 : 520;
+    setTimeout(() => tone(echoF, 0.07, 'square', 0.018), 90);
+    setTimeout(() => tone(echoF * 0.8, 0.06, 'square', 0.01), 190);
+  }
   if (o.hp <= 0) {
     const drops = o.type === 'tree' ? [['wood', 2 + Math.floor(rnd() * 2)]] :
       o.type === 'rock' ? [['stone', 2]] :
