@@ -34,6 +34,7 @@ const ITEMS = {
   soup:     { name: '萝卜汤', icon: 'soup',     base: 40 },
   grilled:  { name: '烤鱼',   icon: 'grilled',  base: 60 },
   bento:    { name: '星光便当', icon: 'bento',  base: 100 },
+  silver:   { name: '银鱼',   icon: 'silver',   base: 90 },
 };
 /* 料理：食谱与效果 */
 const RECIPES = {
@@ -332,6 +333,9 @@ const ACH = {
   lamp_lv2:      { name: '星火',     desc: '归星灯升级至星火' },
   lamp_lv3:      { name: '星辉',     desc: '归星灯升级至星辉' },
   lamp_lv4:      { name: '永恒',     desc: '归星灯升至最高级' },
+  silver_fish:   { name: '银鳞',     desc: '钓到稀有的银鱼' },
+  fish10:        { name: '渔翁',     desc: '累计钓到 10 条鱼' },
+  cook10:        { name: '大厨',     desc: '累计烹饪 10 道料理' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -810,11 +814,13 @@ function attemptFishing() {
   if (!spendEnergy(1)) { f.active = false; return; }
   f.active = false;
   if (Math.abs(f.pos - 0.5) <= 0.16) {
-    invAdd('fish', 1);
+    const rare = rnd() < 0.1;
+    invAdd(rare ? 'silver' : 'fish', 1);
     unlock('fisher');
-    floatText(P.x, P.y - 8, '+小鱼', '#5fb8ff');
-    sfx('harvest');
-    toast('钓到一条小鱼！');
+    G.fishCount = (G.fishCount || 0) + 1;
+    if (G.fishCount >= 10) unlock('fish10');
+    if (rare) { unlock('silver_fish'); floatText(P.x, P.y - 8, '+银鱼！', '#d9e2f2'); sfx('win'); toast('✨ 稀有！钓到一条银鱼！'); }
+    else { floatText(P.x, P.y - 8, '+小鱼', '#5fb8ff'); sfx('harvest'); toast('钓到一条小鱼！'); }
   } else {
     sfx('water');
     toast('鱼儿跑了……');
@@ -1132,7 +1138,7 @@ function openShop(id) {
     ['tomSeed', '番茄种子'],
     ['berSeed', '星莓种子'],
   ];
-  const sellable = ['radish', 'tomato', 'berry', 'fish', 'soup', 'grilled', 'bento', 'wood', 'stone', 'copper', 'stardust'];
+  const sellable = ['radish', 'tomato', 'berry', 'fish', 'silver', 'soup', 'grilled', 'bento', 'wood', 'stone', 'copper', 'stardust'];
   let html = `<p>${seller.name}的货架（金币 <b>${G.coins}</b>）</p>`;
   if (id === 'qinghe') {
     for (const [it, nm] of seedRows) {
@@ -1274,6 +1280,8 @@ function cookRecipe(id) {
     if (!invTake(it, n)) { toast('材料不足'); return; }
   }
   invAdd(id, 1);
+  G.cookCount = (G.cookCount || 0) + 1;
+  if (G.cookCount >= 10) unlock('cook10');
   sfx('cook');
   particles(P.x + 8, P.y, '#e8b84b', 12);
   toast('做好了：' + r.name + '！');
@@ -1613,6 +1621,19 @@ const ICONS = {
     '..rwwwwwwwwr....',
     '..rrrrrrrrrr....',
   ], { r: '#4a5a8a', w: '#e8eef7', b: '#5fb8ff' }),
+  silver: mkSpr([
+    '....ssss........',
+    '...ssssss.......',
+    '..ssssssss......',
+    '.ssssssssss.....',
+    '.ssssssssssss...',
+    '..ssssssssssss..',
+    '...sssssssss....',
+    '.....ssssss.....',
+    '......ssss......',
+    '.......ss.......',
+    '..e.............',
+  ], { s: '#d9e2f2', e: '#3a4a70' }),
 };
 
 const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'wood', 'stardust'];
@@ -1981,6 +2002,12 @@ function drawCrop(o, c) {
       c.fillRect(x + 3, y + 5, 3, 3); c.fillRect(x + 10, y + 6, 3, 3);
       if (ripe) { c.fillRect(x + 6, y + 8, 3, 3); c.fillStyle = '#d9f2ff'; c.fillRect(x + 3, y + 5, 1, 1); }
     }
+  }
+  /* 冬季作物覆雪 */
+  if ((G.season || 0) === 3 && s > 0) {
+    c.fillStyle = 'rgba(240,246,252,.75)';
+    c.fillRect(x + 4, y + 4, 8, 2);
+    c.fillRect(x + 6, y + 6, 4, 1);
   }
 }
 
