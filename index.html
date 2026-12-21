@@ -1144,7 +1144,8 @@ function attemptFishing() {
   if (Math.abs(f.pos - 0.5) <= 0.16) {
     /* 银鱼需要精准停在中心（|偏差|≤0.05 时 35% 概率） */
     const nearCenter = Math.abs(f.pos - 0.5) <= 0.05;
-    const rare = nearCenter ? rnd() < (G.raining ? 0.55 : 0.35) : false;   // 雨天鱼更活跃
+    const seasonMul = (G.season || 0) === 3 ? 0.5 : 1;                    // 冬季鱼更难钓
+    const rare = nearCenter ? rnd() < (G.raining ? 0.55 : 0.35) * seasonMul : false;   // 雨天鱼更活跃
     invAdd(rare ? 'silver' : 'fish', 1);
     unlock('fisher');
     G.fishCount = (G.fishCount || 0) + 1;
@@ -1360,7 +1361,10 @@ function nextDay(fainted) {
     if (o.type === 'crop') {
       if (o.watered && o.stage < CROPS[o.seed].stages - 1) {
         o.stage++;
-        if (o.stage >= CROPS[o.seed].stages - 1) o.yield = 1 + Math.floor(rnd() * 2);
+        if (o.stage >= CROPS[o.seed].stages - 1) {
+          o.yield = 1 + Math.floor(rnd() * 2);
+          if ((G.season || 0) === 2) o.yield = Math.min(3, o.yield + 1);   // 秋季丰收
+        }
       }
       o.watered = false;
     }
