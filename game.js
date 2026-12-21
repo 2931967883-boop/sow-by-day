@@ -376,6 +376,31 @@ function rollOrder() {
   G.orderDone = false;
 }
 function refreshFestival() { G.festival = G.day % 5 === 0; }
+/* 通关后每日挑战 */
+function rollChallenge() {
+  if (!LAMP.repaired) { G.challenge = null; return; }
+  const kinds = [
+    { desc: '钓 3 条鱼', type: 'fish', need: 3 },
+    { desc: '挖 5 个矿', type: 'mine', need: 5 },
+    { desc: '赚 100 金', type: 'earn', need: 100 },
+  ];
+  const c = kinds[Math.floor(rnd() * kinds.length)];
+  G.challenge = { ...c, have: 0, done: false };
+}
+function challengeProgress(type, n) {
+  const c = G.challenge;
+  if (!c || c.done || c.type !== type) return;
+  c.have += n;
+  if (c.have >= c.need) {
+    c.done = true;
+    invAdd('stardust', 1);
+    toast('⭐ 今日挑战完成（' + c.desc + '）！奖励星屑 ×1');
+    sfx('win');
+    unlock('challenger');
+    save();
+  }
+  updateHud();
+}
 
 /* 四季：每 7 天轮换（视觉调色板 + HUD 图标） */
 const SEASONS = [
@@ -411,6 +436,7 @@ const ACH = {
   cook10:        { name: '大厨',     desc: '累计烹饪 10 道料理' },
   speed10:       { name: '星速',     desc: '10 天内修复归星灯' },
   all10:         { name: '十全十美', desc: '解锁 10 个成就' },
+  challenger:    { name: '挑战者',   desc: '完成一次每日挑战' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -979,6 +1005,7 @@ function attemptFishing() {
     invAdd(rare ? 'silver' : 'fish', 1);
     unlock('fisher');
     G.fishCount = (G.fishCount || 0) + 1;
+    challengeProgress('fish', 1);
     G.fishStreak = (G.fishStreak || 0) + 1;
     if (G.fishCount >= 10) unlock('fish10');
     if (rare) { unlock('silver_fish'); floatText(P.x, P.y - 8, '+银鱼！', '#d9e2f2'); sfx('win'); toast('✨ 稀有！钓到一条银鱼！'); }
@@ -1022,6 +1049,7 @@ function mineObj(o) {
       o.type === 'oreCopper' ? [['copper', 1 + Math.floor(rnd() * 2)]] :
       [['stardust', 1]];
     for (const [id, n] of drops) { invAdd(id, n); floatText(o.x, o.y, '+' + ITEMS[id].name + '×' + n, '#ffd98a'); }
+    if (o.type.startsWith('ore')) challengeProgress('mine', 1);
     if (o.type.startsWith('ore')) unlock('first_mine');
     if (o.type === 'oreStar' && rnd() < 0.15) { invAdd('stardust', 1); floatText(o.x, o.y - 8, '星辉迸发 +1 星屑', '#8fe0f0'); }
     if (o.type === 'tree') addObj({ x: o.x, y: o.y + 8, type: 'stump', v: o.v, solid: false });
@@ -1240,6 +1268,7 @@ function nextDay(fainted) {
   rollOrder();
   refreshFestival();
   refreshSeason();
+  rollChallenge();
   G.talked = {}; G.gifted = {};
   genCave(1); genCave(2); genCave(3);
   if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
@@ -1306,11 +1335,13 @@ function deliverOrder() {
   const streakBonus = Math.min(15, G.orderStreak * 3);
   G.coins += streakBonus;
   G.dayStats.earned += streakBonus;
+  challengeProgress('earn', streakBonus);
   checkRich();
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
   G.dayStats.earned += reward;
   G.totalEarned = (G.totalEarned || 0) + reward;
+  challengeProgress('earn', reward);
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
   const giver = o.item === 'copper' ? '老铁' : '青禾';
@@ -1418,6 +1449,7 @@ function onShopClick(e) {
     invTake(it, 1); G.coins += Math.round(G.prices[it] * priceMul);
     G.dayStats.earned += Math.round(G.prices[it] * priceMul);
     G.totalEarned = (G.totalEarned || 0) + Math.round(G.prices[it] * priceMul);
+    challengeProgress('earn', Math.round(G.prices[it] * priceMul));
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -1432,6 +1464,7 @@ function onShopClick(e) {
     G.coins += total;
     G.dayStats.earned += total;
     G.totalEarned = (G.totalEarned || 0) + total;
+    challengeProgress('earn', total);
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -2065,6 +2098,14 @@ function updateHud() {
   } else {
     gEl.style.display = 'none';
   }
+  const cEl = document.getElementById('hud-challenge');
+  if (G.challenge && !G.challenge.done) {
+    cEl.style.display = '';
+    document.getElementById('hud-challenge-txt').textContent =
+      '挑战：' + G.challenge.desc + ' ' + Math.min(G.challenge.have, G.challenge.need) + '/' + G.challenge.need;
+  } else {
+    cEl.style.display = 'none';
+  }
   if (LAMP.repaired) {
     const lv = LAMP.lv || 1;
     if (lv >= LAMP_LV.length) {
@@ -2137,6 +2178,7 @@ function save() {
       ach: G.ach, orderCount: G.orderCount, buildCount: G.buildCount,
       dayStats: G.dayStats,
       guide: G.guide, fishCount: G.fishCount || 0, cookCount: G.cookCount || 0,
+      challenge: G.challenge, totalEarned: G.totalEarned || 0,
       npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
       crops: objs.filter(o => o.type === 'crop').map(o => ({ x: o.x, y: o.y, seed: o.seed, stage: o.stage, watered: o.watered, yield: o.yield })),
       built: objs.filter(o => o.built).map(o => ({ x: o.x, y: o.y, kind: o.kind })),
@@ -2156,6 +2198,8 @@ function load() {
     G.guide = s.guide || 0;
     G.fishCount = s.fishCount || 0;
     G.cookCount = s.cookCount || 0;
+    G.challenge = s.challenge || null;
+    G.totalEarned = s.totalEarned || 0;
     LAMP.repaired = s.lamp;
     LAMP.lv = s.lampLv || (s.lamp ? 1 : 0);
     const gifts = s.npcGifts || {};
@@ -3135,6 +3179,7 @@ function init() {
   const loaded = load();
   refreshFestival();
   refreshSeason();
+  if (!G.challenge && LAMP.repaired) rollChallenge();
   if (loaded) {
     document.getElementById('t-press').textContent = '— 按任意键继续（已读取存档） —';
   }
@@ -3524,6 +3569,16 @@ function runSelfTest() {
       }
     } catch (err) {
       m += ' GHOST=EXC(' + err.message + ')';
+    }
+    /* 每日挑战（通关后） */
+    try {
+      LAMP.repaired = true;
+      rollChallenge();
+      const need = G.challenge.need;
+      challengeProgress(G.challenge.type, need);
+      m += ' CHAL=' + (G.challenge.done && invGet('stardust') >= 1 ? 'OK' : 'FAIL');
+    } catch (err) {
+      m += ' CHAL=EXC(' + err.message + ')';
     }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
