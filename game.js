@@ -2630,18 +2630,22 @@ function render() {
   /* 房屋屋顶 */
   for (const hm of HOMES) {
     const rx = hm.x * T, ry = hm.y * T;
+    /* 住户是否在家（夜里） */
+    const occupantId = hm.player ? null : hm.shop ? 'qinghe' :
+      (hm.x === 5 ? 'laotie' : 'aying');
+    const home = occupantId && NPCS[occupantId].hidden;
     ctx.fillStyle = hm.shop ? '#8a5a3b' : '#7a4a2a';
     ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 7);
     ctx.fillStyle = hm.shop ? '#a47148' : '#96582f';
     ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 2);
     /* 窗户 */
     const night2 = darkness() > 0.2;
-    ctx.fillStyle = night2 ? '#ffd98a' : '#8a93a5';
+    ctx.fillStyle = night2 ? (home ? '#ffd98a' : '#3a4250') : '#8a93a5';
     ctx.fillRect(rx + 8, ry + 8, 6, 5);
     ctx.fillRect(rx + 36, ry + 8, 6, 5);
-    ctx.fillStyle = night2 ? '#a47148' : '#5a4a30';
+    ctx.fillStyle = night2 ? (home ? '#a47148' : '#2a2f38') : '#5a4a30';
     ctx.fillRect(rx + 10, ry + 10, 2, 5); ctx.fillRect(rx + 38, ry + 10, 2, 5);
-    if (night2) {
+    if (night2 && home) {
       /* 窗光外溢 */
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -2654,11 +2658,14 @@ function render() {
     if (!hm.shop) {
       ctx.fillStyle = '#5a6472';
       ctx.fillRect(rx + 34, ry - 14, 6, 8);
-      const smokeT = Math.sin(waterT * 1.5 + rx) * 2;
-      ctx.fillStyle = 'rgba(220,225,235,.35)';
-      ctx.fillRect(rx + 35, ry - 18 + smokeT, 3, 3);
-      ctx.fillStyle = 'rgba(220,225,235,.22)';
-      ctx.fillRect(rx + 36, ry - 24 + smokeT * 2, 2, 2);
+      if (home || (G.season || 0) === 3) {
+        /* 有人在家或冬季才生火 */
+        const smokeT = Math.sin(waterT * 1.5 + rx) * 2;
+        ctx.fillStyle = 'rgba(220,225,235,.35)';
+        ctx.fillRect(rx + 35, ry - 18 + smokeT, 3, 3);
+        ctx.fillStyle = 'rgba(220,225,235,.22)';
+        ctx.fillRect(rx + 36, ry - 24 + smokeT * 2, 2, 2);
+      }
     }
     if (hm.shop) {
       ctx.fillStyle = '#ffd27f';
