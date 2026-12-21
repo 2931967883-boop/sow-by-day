@@ -645,10 +645,13 @@ function genCave(level = 1) {
     if (r2() < bruteChance) type = 'brute';
     else if (level >= 2 && roll < 0.3) type = 'spider';
     else if (roll < 0.55) type = 'bat';
-    const hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) :
+    const isDay = G.minute >= 6 * 60 && G.minute < 19 * 60;
+    let hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) :
       type === 'brute' ? 12 + G.day : 6 + level;
-    const dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) :
+    let dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) :
       type === 'brute' ? 4 : 2 + level;
+    if (isDay && type !== 'brute') { hp = Math.max(1, hp - 1); dmg = Math.max(1, dmg - 1); }
+    if (isDay && r2() < 0.25) continue;   // 白天部分怪物不出现（昼耕夜掘主题）
     mobs.push({ x: x * T + 4, y: y * T + 4, type, hp, hpMax: hp, dmg, cd: 0, hitT: 0, dir: 1, t: r2() * 100, level });
     mobCount++;
   }
