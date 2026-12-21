@@ -1282,7 +1282,8 @@ function talk(id) {
     ['送礼', () => openGift(id)],
     ['离开', closeDialog],
   ];
-  if (id === 'qinghe' && G.order && !G.orderDone && invGet(G.order.item) >= G.order.need) {
+  const orderGiver = G.order && G.order.item === 'copper' ? 'laotie' : 'qinghe';
+  if (id === orderGiver && G.order && !G.orderDone && invGet(G.order.item) >= G.order.need) {
     buttons.unshift(['📦 交付订单', deliverOrder]);
   }
   showDialog(npc.name + '（' + npc.role + '）' + '　' + '♥'.repeat(G.hearts[id]) || '',
@@ -1309,7 +1310,11 @@ function deliverOrder() {
   G.dayStats.earned += reward;
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
-  showDialog('青禾', `「辛苦啦！这是 ${reward} 金币${streakBonus > 0 ? '，连续订单奖励 +' + streakBonus : ''}。明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
+  const giver = o.item === 'copper' ? '老铁' : '青禾';
+  const giverLine = o.item === 'copper'
+    ? `「好矿！这是 ${reward} 金币${streakBonus > 0 ? '，连续订单奖励 +' + streakBonus : ''}。矿洞最近不太平，晚上下洞小心点。」`
+    : `「辛苦啦！这是 ${reward} 金币${streakBonus > 0 ? '，连续订单奖励 +' + streakBonus : ''}。明天还有新订单哦。」`;
+  showDialog(giver, giverLine, [['谢谢！', closeDialog]]);
   updateHud();
 }
 function applyHeartGift(id) {
@@ -2075,7 +2080,7 @@ function updateHud() {
   const o = G.order;
   let orderTxt = o ?
     (G.orderDone ? '✅ 今日订单已交付' :
-      `${o.item === 'fish' || o.item === 'copper' ? '💰 ' : ''}青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
+      `${o.item === 'fish' || o.item === 'copper' ? '💰 ' : ''}${o.item === 'copper' ? '老铁' : '青禾'}要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
   if ((G.orderStreak || 0) > 0) orderTxt += ' 🔥x' + G.orderStreak;
   document.getElementById('hud-order-txt').textContent = orderTxt;
 }
