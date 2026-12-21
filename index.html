@@ -1336,6 +1336,7 @@ function openHelp() {
     <p><b>体力</b>：干活消耗，睡觉回满；吃作物 +15。</p>
     <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
     <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
+    <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
     <p style="margin-top:10px;color:var(--gold);">成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
     ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button>
@@ -1371,7 +1372,7 @@ function cookRecipe(id) {
     if (!invTake(it, n)) { toast('材料不足'); return; }
   }
   invAdd(id, 1);
-  sfx('build');
+  sfx('cook');
   particles(P.x + 8, P.y, '#e8b84b', 12);
   toast('做好了：' + r.name + '！');
   openCook();
@@ -1498,6 +1499,7 @@ function sfx(name) {
     build:  () => { tone(160, 0.1, 'square', 0.06); setTimeout(() => tone(200, 0.1, 'square', 0.05), 90); },
     win:    () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.06), i * 140)); },
     ui:     () => tone(660, 0.05, 'square', 0.03),
+    cook:   () => { tone(300, 0.08, 'sawtooth', 0.03, 500); setTimeout(() => tone(200, 0.12, 'sawtooth', 0.025, 400), 90); },
   };
   (s[name] || (() => {}))();
 }
@@ -2005,9 +2007,26 @@ function drawObjSprite(o, c) {
     c.fillStyle = '#3d3a33'; c.fillRect(ox + 7, oy + 8, 2, 14);
     c.fillStyle = '#2a2722'; c.fillRect(ox + 4, oy + 16, 8, 2);
     if (LAMP.repaired) {
-      c.fillStyle = '#c9a24a'; c.fillRect(ox + 3, oy, 10, 8);
-      c.fillStyle = '#ffe9b0'; c.fillRect(ox + 5, oy + 2, 6, 3);
-      c.fillStyle = '#ffd98a'; c.fillRect(ox + 2, oy + 1, 12, 1); c.fillRect(ox + 2, oy + 6, 12, 1);
+      const lv = LAMP.lv || 1;
+      const lvCol = ['', '#e8913a', '#ffd27f', '#8fe0f0', '#ffe9b0'][lv];
+      const lvColL = ['', '#ffd9a0', '#fff2cc', '#d9f7ff', '#fffbe6'][lv];
+      c.fillStyle = lvCol; c.fillRect(ox + 3, oy, 10, 8);
+      c.fillStyle = lvColL; c.fillRect(ox + 5, oy + 2, 6, 3);
+      c.fillStyle = lvColL; c.fillRect(ox + 2, oy + 1, 12, 1); c.fillRect(ox + 2, oy + 6, 12, 1);
+      /* 等级光晕（第 3/4 级带呼吸辉光） */
+      if (lv >= 3) {
+        const pulse = 0.2 + 0.15 * Math.sin(waterT * 3);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = 'rgba(255,220,140,' + pulse.toFixed(2) + ')';
+        c.fillRect(ox - 2, oy - 2, 20, 14);
+        c.restore();
+      }
+      /* 夜光柱 */
+      if (darkness() > 0.2) {
+        c.fillStyle = 'rgba(255,220,140,.10)';
+        c.fillRect(ox + 4, oy - 34, 8, 34);
+      }
     } else {
       c.fillStyle = '#5a6472'; c.fillRect(ox + 3, oy, 10, 8);
       c.fillStyle = '#4a5260'; c.fillRect(ox + 5, oy + 2, 6, 3);
