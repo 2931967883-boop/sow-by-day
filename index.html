@@ -2729,6 +2729,14 @@ function render() {
   } });
   ents.sort((a, b) => a.y - b.y);
   for (const e of ents) e.draw();
+  /* 睡觉 zzz */
+  if (G.sleepT > 0) {
+    ctx.fillStyle = '#cdd6e6';
+    ctx.font = '13px Consolas, monospace';
+    ctx.fillText('z', P.x + 14, P.y - 4);
+    ctx.fillText('Z', P.x + 20, P.y - 10);
+    ctx.fillText('Z', P.x + 28, P.y - 18);
+  }
 
   /* 钓鱼涟漪（世界坐标，全程扩散） */
   if (G.fishing && G.fishing.active) {
