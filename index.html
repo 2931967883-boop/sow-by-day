@@ -2289,6 +2289,36 @@ function runSelfTest() {
     } catch (err) {
       m += ' WT=EXC(' + err.message + ')';
     }
+    /* 30 天经营模拟：萝卜循环 + 工具购置（经济可持续性验证） */
+    try {
+      G.mode = 'surface'; G.day = 1; G.minute = 6 * 60; G.energy = 100; G.coins = 50;
+      G.inv = { radSeed: 2 }; G.tools = { canBig: false, sword2: false }; G.discount = false;
+      objs.length = 0; genSurface();
+      const coinCurve = [];
+      for (let d = 0; d < 30; d++) {
+        ['radish', 'tomato', 'berry', 'fish'].forEach(it => {
+          if (invGet(it) > 0) { G.coins += G.prices[it] * invGet(it); G.inv[it] = 0; }
+        });
+        while (invGet('radSeed') < 4 && G.coins >= G.prices['radSeed']) {
+          G.coins -= G.prices['radSeed']; invAdd('radSeed', 1);
+        }
+        for (let i = 0; i < 4; i++) {
+          const tx = 12 + i, ty = 22;
+          if (tileAt(map, tx, ty) === TL.GRASS) setTile(map, tx, ty, TL.SOIL);
+          const c = cropAt(tx, ty);
+          if (!c && invTake('radSeed', 1)) addObj({ x: tx * T, y: ty * T, type: 'crop', seed: 'radSeed', stage: 0, watered: true, solid: false });
+          else if (c) c.watered = true;
+        }
+        if (G.coins >= 150 && !G.tools.canBig) { G.coins -= 150; G.tools.canBig = true; }
+        if (G.coins >= 200 && !G.tools.sword2) { G.coins -= 200; G.tools.sword2 = true; }
+        coinCurve.push(G.coins);
+        nextDay(false);
+      }
+      m += ' ECON30=' + (G.tools.canBig && G.tools.sword2 && coinCurve[29] >= 0
+        ? 'OK(双工具+余' + coinCurve[29] + '金)' : 'FAIL(' + coinCurve[29] + ')');
+    } catch (err) {
+      m += ' ECON30=EXC(' + err.message + ')';
+    }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
   }
