@@ -754,7 +754,8 @@ function updateNpcs(dt) {
     n.wanderT -= dt;
     if (n.wanderT <= 0) {
       n.wanderT = 2.5 + rnd() * 3;
-      n.tx = n.baseX + (rnd() * 2 - 1) * 20;
+      const range = (LAMP.lv || 0) >= 3 ? 55 : 20;   // 星灯变亮，村庄更有生气
+      n.tx = n.baseX + (rnd() * 2 - 1) * range;
       n.ty = n.baseY + (rnd() * 2 - 1) * 8;
     }
     const dx = n.tx - n.x, dy = n.ty - n.y;
@@ -2095,9 +2096,11 @@ function updateHud() {
   document.getElementById('hud-hp').textContent = Math.max(0, Math.round(G.hp));
   document.getElementById('hud-stam').style.width = Math.max(0, G.energy / G.maxEnergy * 100) + '%';
   const o = G.order;
-  document.getElementById('hud-order-txt').textContent = o ?
+  let orderTxt = o ?
     (G.orderDone ? '✅ 今日订单已交付' :
       `青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
+  if ((G.orderStreak || 0) > 0) orderTxt += ' 🔥x' + G.orderStreak;
+  document.getElementById('hud-order-txt').textContent = orderTxt;
 }
 
 /* ---------------- 对话框 / 面板 ---------------- */
