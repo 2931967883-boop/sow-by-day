@@ -1878,6 +1878,7 @@ function sfx(name) {
 const BGM_PATTERNS = {
   day:   [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25],
   night: [392.00, 466.16, 523.25, 466.16, 349.23, 466.16, 523.25, 392.00],
+  nightLit: [392.00, 466.16, 523.25, 587.33, 466.16, 523.25, 587.33, 466.16],
   cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
   cave3: [130.81, 155.56, 174.61, 155.56, 116.54, 130.81, 155.56, 116.54],
   winter: [349.23, 415.30, 466.16, 415.30, 311.13, 415.30, 466.16, 349.23],
@@ -1892,7 +1893,8 @@ function updateBgm(dt) {
   if (bgmTimer <= 0) {
     bgmTimer = 0.42;
     const patId = G.mode === 'cave' ? ((G.caveLevel || 1) >= 3 ? 'cave3' : 'cave') :
-      ((G.season || 0) === 3 ? 'winter' : (darkness() > 0.3 ? 'night' : 'day'));
+      ((G.season || 0) === 3 ? 'winter' :
+        (darkness() > 0.3 ? (LAMP.repaired ? 'nightLit' : 'night') : 'day'));
     if (patId !== bgmPat) {
       bgmPat = patId;
       bgmTimer = 0.5;      // 切换时留半拍空白做过渡
