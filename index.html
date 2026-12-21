@@ -599,6 +599,18 @@ function genCave(level = 1) {
       placed++;
     }
   }
+  /* 二层水晶柱地标（装饰） */
+  if (level === 2) {
+    for (let i = 0; i < 3; i++) {
+      let placed2 = 0, guard = 0;
+      while (placed2 < 1 && guard++ < 80) {
+        const x = 6 + Math.floor(r2() * (CW - 12)), y = 8 + Math.floor(r2() * (CH - 14));
+        if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
+        caveObjs.push({ x: x * T, y: y * T - 10, type: 'crystal', solid: true, level });
+        placed2++;
+      }
+    }
+  }
   /* 矿物（层越深，星辉矿越多） */
   let ores = 0;
   while (ores < 16) {
@@ -2094,6 +2106,13 @@ function tileCanvas(type, variant, frame) {
       for (let y = 1 + frame * 2; y < T; y += 6) c.fillRect(2, y, 9, 1);
       c.fillStyle = 'rgba(20,60,120,.3)';
       for (let y = 4 - frame * 2; y < T; y += 6) c.fillRect(4, y, 6, 1);
+      if ((G.season || 0) === 3) {
+        /* 冬季结冰 */
+        c.fillStyle = 'rgba(230,240,250,.5)';
+        c.fillRect(0, 0, T, T);
+        c.fillStyle = 'rgba(255,255,255,.5)';
+        c.fillRect(2, 4, 4, 1); c.fillRect(9, 9, 3, 1); c.fillRect(5, 13, 5, 1);
+      }
       break;
     case TL.WALL:
       c.fillStyle = seasonPal().grass; c.fillRect(0, 0, T, 4);
@@ -2197,6 +2216,20 @@ function drawObjSprite(o, c) {
     c.fillRect(ox + 3, oy + 4, 10, 2); c.fillRect(ox + 3, oy + 8, 10, 1);
     c.fillStyle = '#a47148';
     c.fillRect(ox + 5, oy + 6, 6, 2);
+  } else if (o.type === 'crystal') {
+    /* 水晶柱：发光蓝晶 */
+    const pulse = 0.5 + 0.25 * Math.sin(waterT * 2 + o.x);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.fillStyle = 'rgba(120,180,255,' + (pulse * 0.3).toFixed(2) + ')';
+    c.fillRect(ox - 2, oy, 20, 24);
+    c.restore();
+    c.fillStyle = '#6fa8ff';
+    c.fillRect(ox + 6, oy + 12, 4, 8);
+    c.fillRect(ox + 3, oy + 16, 3, 6);
+    c.fillRect(ox + 9, oy + 14, 3, 7);
+    c.fillStyle = '#d9ecff';
+    c.fillRect(ox + 6, oy + 12, 2, 3); c.fillRect(ox + 3, oy + 16, 1, 2);
   } else if (o.type === 'crop') {
     drawCrop(o, c);
   } else if (o.type === 'built') {
