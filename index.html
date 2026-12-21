@@ -737,7 +737,7 @@ function updateNpcs(dt) {
   for (const id in NPCS) {
     const n = NPCS[id];
     if (n.bounce) n.bounce = Math.max(0, n.bounce - dt);
-    if (night) {
+    if (night || G.raining) {
       /* 夜里回屋：走到自家门内并淡出 */
       const home = NPCS[id].homeDoor || (NPCS[id].homeDoor = { x: n.baseX + 8, y: n.baseY + 4 });
       const d2 = Math.hypot(home.x - n.x, home.y - n.y);
@@ -1341,6 +1341,7 @@ function nextDay(fainted) {
   if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
   save();
   if (G.day % 7 === 1) toast('🍂 季节更替：进入' + seasonPal().name + '季');
+  if (G.festival) { tone(523, 0.4, 'triangle', 0.05); setTimeout(() => tone(659, 0.5, 'triangle', 0.05), 350); }   // 集市日晨钟
   toast((G.festival ? '🎪 集市日！今天所有收购价 ×1.5 —— ' : '') + '第 ' + G.day + ' 天' + (fainted ? '（昨天晕倒了）' : ''));
   const rec = { h: G.dayStats.harvested, e: G.dayStats.earned };
   G.dayStats = { harvested: 0, earned: 0 };
@@ -1691,6 +1692,7 @@ function tryUpgradeLamp() {
   LAMP.lv = lv + 1;
   applyLampBuff();
   G.flashT = 1.1;            // 升级全屏光效
+  for (const id in NPCS) NPCS[id].bounce = 0.6;   // 村民齐贺
   sfx('win');
   particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
   toast('✨ 归星灯升级为「' + LAMP_LV[LAMP.lv - 1].name + '」！' + LAMP_LV[LAMP.lv - 1].buff);
