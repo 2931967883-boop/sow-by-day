@@ -3186,6 +3186,47 @@ function runSelfTest() {
     } catch (err) {
       m += ' WINRUN=EXC(' + err.message + ')';
     }
+    /* 第 2-3 天走查：收获/订单/商店/矿洞二层/烹饪/料理（覆盖新系统全链路） */
+    try {
+      G.mode = 'surface'; G.caveLevel = 1; G.day = 2; G.minute = 7 * 60;
+      G.energy = 100; G.coins = 80; G.won = false; LAMP.repaired = false;
+      G.inv = { radSeed: 2, fish: 3, radish: 3 };
+      G.order = { item: 'radish', need: 2, have: 0 }; G.orderDone = false;
+      objs.length = 0; genSurface();
+      /* 造石炉并烹饪 */
+      G.tools.canBig = true;
+      setTile(map, 20, 22, TL.GRASS);
+      const oven = { x: 20 * T, y: 22 * T, type: 'built', kind: 'oven', w: 1, h: 1, solid: true, built: true };
+      addObj(oven);
+      P.x = 20 * T; P.y = 22 * T + T - 4; P.dir = 1;
+      interact();                       // 打开石炉
+      closePanels();
+      cookRecipe('grilled');
+      m += ' DAY23_COOK=' + (invGet('grilled') === 1 ? 'OK' : 'FAIL');
+      eatSelected();
+      m += ' DAY23_EAT=' + (G.energy === 100 ? 'OK' : 'FAIL(' + G.energy + ')');
+      /* 订单交付 */
+      G.order = { item: 'radish', need: 2, have: 0 }; G.orderDone = false;
+      G.inv.radish = 3;
+      deliverOrder();
+      closeDialog();
+      m += ' DAY23_ORDER=' + (G.orderDone ? 'OK' : 'FAIL');
+      /* 矿洞二层往返 */
+      G.mode = 'cave'; G.caveLevel = 1;
+      const st = caves[0].t.findIndex(v => v === TL.STAIRS);
+      if (st >= 0) {
+        P.x = (st % CW) * T; P.y = Math.floor(st / CW) * T; P.dir = 0;
+        interact();
+        m += ' DAY23_DEEP=' + (G.caveLevel === 2 ? 'OK' : 'FAIL');
+        P.x = P.spawnCave.x; P.y = P.spawnCave.y; P.dir = 2;
+        interact();
+        m += ' DAY23_BACK=' + (G.caveLevel === 1 ? 'OK' : 'FAIL');
+      } else {
+        m += ' DAY23_DEEP=NOSTAIRS';
+      }
+    } catch (err) {
+      m += ' DAY23=EXC(' + err.message + ')';
+    }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
   }
