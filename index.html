@@ -295,6 +295,7 @@ const G = {
   prices: {}, order: null, orderDone: false, hearts: { qinghe: 0, laotie: 0, aying: 0 },
   talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
   festival: false, orderCount: 0, buildCount: 0, ach: {},
+  dayStats: { harvested: 0, earned: 0 },
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 4,  // 每分钟真实 0.25s
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
 };
@@ -706,6 +707,7 @@ function interact() {
       if (!spendEnergy(1)) return;
       const item = CROPS[crop.seed].item;
       invAdd(item, crop.yield || 1);
+      G.dayStats.harvested += crop.yield || 1;
       removeCrop(crop);
       unlock('first_harvest');
       floatText(f.x * T + 8, f.y * T + 4, '+' + ITEMS[item].name + '×' + (crop.yield || 1), '#8be08b');
@@ -937,8 +939,17 @@ function nextDay(fainted) {
   if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
   save();
   toast((G.festival ? '🎪 集市日！今天所有收购价 ×1.5 —— ' : '') + '第 ' + G.day + ' 天' + (fainted ? '（昨天晕倒了）' : ''));
+  const rec = { h: G.dayStats.harvested, e: G.dayStats.earned };
+  G.dayStats = { harvested: 0, earned: 0 };
   renderHotbar(); updateHud();
   closePanels();
+  if (!location.hash.includes('selftest') && !fainted) {
+    showPanel('☀️ 第 ' + G.day + ' 天 · 昨日结算',
+      `<p>收获作物 <b>${rec.h}</b> 个，卖出赚了 <b>${rec.e}</b> 金币。</p>
+       <p style="color:var(--dim);">${G.festival ? '🎪 今天是集市日，所有收购价 ×1.5，囤货出手的好日子！' : '今日订单已刷新，看看青禾要什么。'}</p>
+       <div class="row"><button class="btn" data-close="1">开始干活</button></div>`,
+      e => { if (e.target.closest('button')) closePanels(); });
+  }
 }
 
 /* ---------------- NPC / 好感 ---------------- */
@@ -977,6 +988,7 @@ function deliverOrder() {
   checkRich();
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
+  G.dayStats.earned += reward;
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
   showDialog('青禾', `「辛苦啦！这是 ${reward} 金币，明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
@@ -1071,6 +1083,7 @@ function onShopClick(e) {
   if (el.dataset.sell) {
     const it = el.dataset.sell;
     invTake(it, 1); G.coins += Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
+    G.dayStats.earned += Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
