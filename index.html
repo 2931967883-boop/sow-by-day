@@ -865,7 +865,11 @@ function interact() {
       unlock('first_harvest');
       floatText(f.x * T + 8, f.y * T + 4, '+' + ITEMS[item].name + '×' + (crop.yield || 1), '#8be08b');
       particles(f.x * T + 8, f.y * T + 8, '#8be08b', 8);
-      sfx('harvest');
+      /* 收获连击音：连续收获音调渐升 */
+      G.harvestT = 0.9;
+      G.harvestStreak = (G.harvestStreak || 0) + 1;
+      tone(620 * (1 + Math.min(0.4, G.harvestStreak * 0.07)), 0.07, 'triangle', 0.05);
+      setTimeout(() => tone(880 * (1 + Math.min(0.4, G.harvestStreak * 0.07)), 0.09, 'triangle', 0.05), 70);
     } else if (crop.watered) {
       toast('还没成熟，明天再来看看');
     } else if (t !== TL.SOILWET) {
@@ -1067,7 +1071,7 @@ function updatePlayerAnim(dt) {
 /* ---------------- 睡觉与日期推进 ---------------- */
 function sleep() {
   if (G.minute < 19 * 60) toast('天还早，去干活吧（天黑后再睡）');
-  else nextDay(false);
+  else { sfx('sleep'); nextDay(false); }
 }
 function nextDay(fainted) {
   G.day++;
@@ -2473,6 +2477,7 @@ function update(dt) {
   updateBgm(dt);
   if (swingT > 0) swingT -= dt;
   if (G.actT > 0) G.actT -= dt;
+  if (G.harvestT > 0) { G.harvestT -= dt; if (G.harvestT <= 0) G.harvestStreak = 0; }
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
   if (G.hurtFlash > 0) G.hurtFlash -= dt;
