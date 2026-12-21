@@ -596,7 +596,7 @@ function genCave(level = 1) {
     let type = 'slime';
     const bruteChance = G.day >= 20 ? 0.22 : G.day >= 10 ? 0.12 : 0;
     if (r2() < bruteChance) type = 'brute';
-    else if (level >= 3 && roll < 0.2) type = 'ghost';
+    else if (level >= 3 && roll < 0.25) type = 'ghost';
     else if (level >= 2 && roll < 0.3) type = 'spider';
     else if (roll < 0.55) type = 'bat';
     const isDay = G.minute >= 6 * 60 && G.minute < 19 * 60;
