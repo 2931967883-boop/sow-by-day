@@ -1448,6 +1448,7 @@ function openHelp() {
     <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
     <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
     <p><b>昼夜节奏</b>：白天进矿洞怪物少而弱，夜里更险；第 2 层岩蛛、第 3 层幽影、第 10 天起精英岩壳史莱姆。</p>
+    <p><b>夜行工具</b>：建造菜单可做<b>火把</b>（木材×2，手持照明 60 秒）；ESC 打开暂停菜单（继续/帮助/音量/重开）。</p>
     <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
     <p style="margin-top:8px;border-top:2px solid #33405f;padding-top:8px;"><b style="color:var(--gold);">生涯统计</b>：
       收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 已度过 ${G.day} 天</p>
