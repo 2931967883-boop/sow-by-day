@@ -1528,6 +1528,18 @@ function tryRepairLamp() {
   G.won = true;
   applyLampBuff();
   G.flashT = 1.1;            // 点亮瞬间全屏光效
+  /* 通关烟花：三波彩色粒子 */
+  const fwCols = ['#ff6b8a', '#ffd27f', '#8be08b', '#5fb8ff', '#d9a8ff', '#ffe9b0'];
+  for (let wave = 0; wave < 3; wave++) {
+    setTimeout(() => {
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.4;
+        particles(LAMP.x + 8 + Math.cos(a) * 6, LAMP.y + 8 + Math.sin(a) * 6,
+          fwCols[Math.floor(rnd() * fwCols.length)], 1, sp);
+      }
+      tone(523 + wave * 131, 0.25, 'triangle', 0.05);
+    }, wave * 260);
+  }
   unlock('win');
   if (G.day <= 5) unlock('speed_win');
   if (G.day <= 10) unlock('speed10');
@@ -1697,9 +1709,9 @@ function updateBgm(dt) {
 /* ---------------- 粒子与飘字 ---------------- */
 const parts = [], floats = [];
 const fishJumps = [];
-function particles(x, y, color, n) {
+function particles(x, y, color, n, spMul) {
   for (let i = 0; i < n; i++) {
-    const a = rnd() * Math.PI * 2, sp = 0.4 + rnd() * 1.2;
+    const a = rnd() * Math.PI * 2, sp = (0.4 + rnd() * 1.2) * (spMul || 1);
     parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.5, t: 0, life: 0.4 + rnd() * 0.4, color, size: 1 + Math.floor(rnd() * 2) });
   }
 }
