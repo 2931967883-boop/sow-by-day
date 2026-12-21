@@ -2435,6 +2435,9 @@ function init() {
   const loaded = load();
   refreshFestival();
   refreshSeason();
+  if (loaded) {
+    document.getElementById('t-press').textContent = '— 按任意键继续（已读取存档） —';
+  }
   renderHotbar();
   updateHud();
   document.getElementById('title').addEventListener('click', startGame);
