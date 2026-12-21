@@ -1182,7 +1182,8 @@ function openShop(id) {
     const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
     const sellPrice = Math.round(G.prices[it] * priceMul);
     html += `<div class="shoprow"><span class="nm">${ITEMS[it].name} ×${invGet(it)}</span>
-      <button class="btn ghost" data-sell="${it}">卖 ${sellPrice} 金/个</button></div>`;
+      <button class="btn ghost" data-sell="${it}">卖1</button>
+      <button class="btn ghost" data-sellall="${it}">全卖（${sellPrice * invGet(it)} 金）</button></div>`;
   }
   html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
   showPanel('🛒 ' + seller.name + '的商店', html, onShopClick);
@@ -1207,6 +1208,19 @@ function onShopClick(e) {
     const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
     invTake(it, 1); G.coins += Math.round(G.prices[it] * priceMul);
     G.dayStats.earned += Math.round(G.prices[it] * priceMul);
+    checkRich();
+    sfx('coin');
+    openShop(curShopId || 'qinghe');
+    return;
+  }
+  if (el.dataset.sellall) {
+    const it = el.dataset.sellall;
+    const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
+    const n = invGet(it);
+    const total = Math.round(G.prices[it] * priceMul) * n;
+    G.inv[it] = 0;
+    G.coins += total;
+    G.dayStats.earned += total;
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -1438,6 +1452,7 @@ const BGM_PATTERNS = {
   day:   [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25],
   night: [392.00, 466.16, 523.25, 466.16, 349.23, 466.16, 523.25, 392.00],
   cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
+  cave3: [130.81, 155.56, 174.61, 155.56, 116.54, 130.81, 155.56, 116.54],
 };
 let bgmStep = 0, bgmTimer = 0;
 let bgmPat = '';
@@ -1447,7 +1462,7 @@ function updateBgm(dt) {
   bgmTimer -= dt;
   if (bgmTimer <= 0) {
     bgmTimer = 0.42;
-    const patId = G.mode === 'cave' ? 'cave' : (darkness() > 0.3 ? 'night' : 'day');
+    const patId = G.mode === 'cave' ? ((G.caveLevel || 1) >= 3 ? 'cave3' : 'cave') : (darkness() > 0.3 ? 'night' : 'day');
     if (patId !== bgmPat) {
       bgmPat = patId;
       bgmTimer = 0.5;      // 切换时留半拍空白做过渡
