@@ -2260,6 +2260,12 @@ function tileCanvas(type, variant, frame) {
   switch (type) {
     case TL.GRASS:
       dot(14, seasonPal().grassD); dot(8, seasonPal().grassL); dot(3, seasonPal().grassL);
+      if ((G.season || 0) === 2) {
+        /* 秋季落叶堆 */
+        c.fillStyle = 'rgba(201,106,58,.5)';
+        if (variant === 1) { c.fillRect(3, 8, 3, 2); c.fillRect(11, 5, 2, 1); }
+        if (variant === 2) { c.fillRect(7, 12, 2, 1); c.fillRect(2, 3, 3, 2); }
+      }
       break;
     case TL.SOIL:
       c.fillStyle = '#6b4530';
@@ -2295,6 +2301,9 @@ function tileCanvas(type, variant, frame) {
         c.fillRect(0, 0, T, T);
         c.fillStyle = 'rgba(255,255,255,.5)';
         c.fillRect(2, 4, 4, 1); c.fillRect(9, 9, 3, 1); c.fillRect(5, 13, 5, 1);
+        /* 冰面雾汽 */
+        c.fillStyle = 'rgba(235,240,250,' + (0.10 + 0.05 * Math.sin(waterT * 1.5 + variant)).toFixed(2) + ')';
+        c.fillRect((variant * 4) % 12, (variant * 6) % 13, 4, 2);
       }
       break;
     case TL.WALL:
