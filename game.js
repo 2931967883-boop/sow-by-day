@@ -665,8 +665,8 @@ addEventListener('keydown', e => {
   if (k === 'Digit1') { G.selected = 'radSeed'; renderHotbar(); }
   if (k === 'Digit2') { G.selected = 'tomSeed'; renderHotbar(); }
   if (k === 'Digit3') { G.selected = 'berSeed'; renderHotbar(); }
-  if (k === 'Digit4') { G.selected = 'wood'; renderHotbar(); }
-  if (k === 'Digit5') { G.selected = 'stardust'; renderHotbar(); }
+  if (k === 'Digit4') { eatSelected(); }
+  if (k === 'Digit5') { eatSelected(); }
   if (k === 'KeyB') openBuild();
   if (k === 'KeyH') openHelp();
   if (k === 'KeyF') eatSelected();
@@ -714,6 +714,7 @@ function startGame() {
       <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
       <p style="color:var(--dim);">矿洞入口在东北角山崖（地图右上），池塘在东南角可钓鱼，商店与村民家在西北角。</p>
       <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · 深夜 2 点前回家睡觉</p>
+      <p style="color:var(--dim);">1-3 选种子 · 4/5 吃料理 · ESC 暂停菜单</p>
       <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
       e => { if (e.target.closest('button')) closePanels(); });
   } else {
@@ -2972,7 +2973,7 @@ function updateHint() {
   }
   if (txt !== hintTxt) {
     hintTxt = txt;
-    document.getElementById('hint').textContent = txt || 'WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助';
+    document.getElementById('hint').textContent = txt || 'WASD 移动 · E 互动 · J 攻击 · 1-3 选种子 · B 建造 · F 吃 · G 送礼 · H 帮助 · ESC 暂停';
   }
 }
 
