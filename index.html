@@ -83,6 +83,7 @@ canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-render
         <button data-k="atk" style="width:80px;">攻击</button>
         <button data-k="seed" style="width:60px;">种子</button>
         <button data-k="build" style="width:60px;">建造</button>
+        <button data-k="help" style="width:60px;">帮助</button>
       </div>
     </div>
   </div>
@@ -294,7 +295,7 @@ const G = {
   prices: {}, order: null, orderDone: false, hearts: { qinghe: 0, laotie: 0, aying: 0 },
   talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
   festival: false, orderCount: 0, buildCount: 0, ach: {},
-  selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 2.5,  // 每分钟真实 0.4s
+  selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 4,  // 每分钟真实 0.25s
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
@@ -588,11 +589,12 @@ document.querySelectorAll('#touch button').forEach(b => {
       toast('种子：' + CROPS[G.selected].name);
     }
     else if (k === 'build') openBuild();
+    else if (k === 'help') openHelp();
     else keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = true;
   });
   b.addEventListener('pointerup', () => {
     const k = b.dataset.k;
-    if (k === 'act' || k === 'atk' || k === 'seed' || k === 'build') return;
+    if (k === 'act' || k === 'atk' || k === 'seed' || k === 'build' || k === 'help') return;
     keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = false;
   });
 });
