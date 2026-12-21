@@ -13,7 +13,7 @@ const CW = 44, CH = 30;       // 矿洞地图
 
 /* 瓦片 */
 const TL = {
-  GRASS: 0, SOIL: 1, SOILWET: 2, PATH: 3, WATER: 4, WALL: 5, CAVEFLOOR: 6, CAVEWALL: 7, MINE: 8,
+  GRASS: 0, SOIL: 1, SOILWET: 2, PATH: 3, WATER: 4, WALL: 5, CAVEFLOOR: 6, CAVEWALL: 7, MINE: 8, STAIRS: 9,
 };
 const SOLID_TILE = { [TL.WATER]: 1, [TL.WALL]: 1, [TL.CAVEWALL]: 1, [TL.MINE]: 1 };
 
@@ -169,6 +169,32 @@ const P_BAT2 = mkSpr([
   '.....pppppp.....',
   '......pppp......',
 ], { p: '#8a5fc0', e: '#ffd27f' });
+const P_SPIDER1 = mkSpr([
+  '..g....g........',
+  '.ggg...ggg......',
+  '.ggggggggg......',
+  '.ggwwgggggg.....',
+  '..gggggggg......',
+  '.gggggggggg.....',
+  'gggggwwgggggg...',
+  '.ggeg.ggeg.g....',
+  '.ggg...ggg......',
+  '.gg.....gg......',
+  'g.g.....g.g.....',
+], { g: '#5a4a70', w: '#8a7a9e', e: '#ffd27f' });
+const P_SPIDER2 = mkSpr([
+  '..g....g........',
+  '..gg...gg.......',
+  '.ggggggggg......',
+  '.gwwgggggg......',
+  '..gggggggg......',
+  '.gggggggggg.....',
+  'gggggwwggggg....',
+  '..geg..geg......',
+  '..ggg..ggg......',
+  '...g....g.......',
+  '..g.g..g.g......',
+], { g: '#5a4a70', w: '#8a7a9e', e: '#ffd27f' });
 
 /* ---------------- 世界状态 ---------------- */
 const G = {
@@ -176,8 +202,9 @@ const G = {
   coins: ECO.startCoins, inv: { radSeed: 4, tomSeed: 2, berSeed: 1 },
   prices: {}, order: null, orderDone: false, hearts: { qinghe: 0, laotie: 0, aying: 0 },
   talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
+  festival: false, orderCount: 0, buildCount: 0, ach: {},
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 2.5,  // 每分钟真实 0.4s
-  pause: false, dayStart: performance.now(), fade: 0,
+  pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -201,10 +228,38 @@ function rollOrder() {
   G.order = { item: pick[0], need: pick[1], have: 0 };
   G.orderDone = false;
 }
+function refreshFestival() { G.festival = G.day % 5 === 0; }
+
+/* ---------------- 成就 ---------------- */
+const ACH = {
+  first_harvest: { name: '初次收获', desc: '收获第一批作物' },
+  first_mine:    { name: '地底来客', desc: '第一次挖到矿石' },
+  first_kill:    { name: '狩猎开始', desc: '击败第一只怪物' },
+  deep2:         { name: '渐入深处', desc: '到达矿洞第 2 层' },
+  deep3:         { name: '深渊之光', desc: '到达矿洞第 3 层' },
+  hearts5:       { name: '知心人', desc: '与任意村民好感达到 3♥' },
+  order3:        { name: '金牌跑腿', desc: '累计交付 3 份订单' },
+  rich:          { name: '山谷首富', desc: '持有 500 金币' },
+  builder:       { name: '手艺人', desc: '累计建造 3 个建筑' },
+  win:           { name: '守灯人', desc: '修复归星灯' },
+  speed_win:     { name: '灯火神速', desc: '5 天内修复归星灯' },
+  full_hearts:   { name: '万人迷', desc: '三位村民好感全部 5♥' },
+};
+function unlock(id) {
+  if (!ACH[id] || G.ach[id]) return;
+  G.ach[id] = true;
+  toast('🏆 成就解锁：' + ACH[id].name);
+  sfx('gift');
+  save();
+}
 
 /* ---------------- 地图生成 ---------------- */
-const map = { t: new Uint8Array(MW * MH) };       // 地表
-const cave = { t: new Uint8Array(CW * CH) };       // 矿洞
+const map = { t: new Uint8Array(MW * MH) };                 // 地表
+const caves = [                                              // 矿洞 3 层
+  { t: new Uint8Array(CW * CH) },
+  { t: new Uint8Array(CW * CH) },
+  { t: new Uint8Array(CW * CH) },
+];
 const tileAt = (m, x, y) => m.t[y * (m === map ? MW : CW) + x];
 const setTile = (m, x, y, v) => { m.t[y * (m === map ? MW : CW) + x] = v; };
 
@@ -255,10 +310,16 @@ function genSurface() {
   }
 }
 
-function genCave() {
-  caveObjs.length = 0;
-  mobs.length = 0;
-  const r2 = mulberry32(5000 + G.day * 77);
+function genCave(level = 1) {
+  const cave = caves[level - 1];
+  /* 按层重建：只清除本层的矿物与怪物 */
+  for (let i = caveObjs.length - 1; i >= 0; i--) {
+    if (caveObjs[i].level === level) caveObjs.splice(i, 1);
+  }
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    if (mobs[i].level === level) mobs.splice(i, 1);
+  }
+  const r2 = mulberry32(5000 + G.day * 77 + level * 991);
   for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
     setTile(cave, x, y, (x === 0 || y === 0 || x === CW - 1 || y === CH - 1) ? TL.CAVEWALL :
       (r2() < 0.42 ? TL.CAVEWALL : TL.CAVEFLOOR));
@@ -276,25 +337,42 @@ function genCave() {
   }
   /* 出生区与出口楼梯清空 */
   for (let y = 1; y <= 4; y++) for (let x = 1; x <= 5; x++) setTile(cave, x, y, TL.CAVEFLOOR);
-  setTile(cave, 2, 3, TL.MINE);   // 出口楼梯
-  /* 矿物 */
+  setTile(cave, 2, 3, TL.MINE);   // 出口楼梯（1 层回地面，深层回上一层）
+  /* 深层楼梯：下到 level+1，放地图中部深处 */
+  if (level < 3) {
+    let placed = 0;
+    while (placed < 1) {
+      const x = 30 + Math.floor(r2() * 10), y = 16 + Math.floor(r2() * 10);
+      if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
+      setTile(cave, x, y, TL.STAIRS);
+      placed++;
+    }
+  }
+  /* 矿物（层越深，星辉矿越多） */
   let ores = 0;
   while (ores < 16) {
     const x = 2 + Math.floor(r2() * (CW - 4)), y = 6 + Math.floor(r2() * (CH - 7));
     if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
-    const star = y > 20 && r2() < 0.35;
+    const starChance = level === 1 ? 0.25 : level === 2 ? 0.45 : 0.7;
+    const star = y > 18 && r2() < starChance;
     caveObjs.push({ x: x * T, y: y * T, type: star ? 'oreStar' : 'oreCopper', hp: 3, solid: true,
-      drop: star ? 'stardust' : 'copper' });
+      drop: star ? 'stardust' : 'copper', level });
     ores++;
   }
-  /* 怪物 */
+  /* 怪物（随层数增强，2 层起出现岩蛛） */
   let mobCount = 0;
-  while (mobCount < Math.min(12, 5 + G.day)) {
+  const base = Math.min(12, 5 + G.day) + (level - 1) * 2;
+  while (mobCount < base) {
     const x = 4 + Math.floor(r2() * (CW - 8)), y = 6 + Math.floor(r2() * (CH - 8));
     if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
     if (Math.abs(x - 3) + Math.abs(y - 3) < 6) continue;
-    mobs.push({ x: x * T + 4, y: y * T + 4, type: r2() < 0.45 ? 'bat' : 'slime',
-      hp: r2() < 0.45 ? 2 : 3, dmg: r2() < 0.45 ? 1 : 2, cd: 0, hitT: 0, dir: 1, t: r2() * 100 });
+    const roll = r2();
+    let type = 'slime';
+    if (level >= 2 && roll < 0.3) type = 'spider';
+    else if (roll < 0.55) type = 'bat';
+    const hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) : 6 + level;
+    const dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) : 2 + level;
+    mobs.push({ x: x * T + 4, y: y * T + 4, type, hp, dmg, cd: 0, hitT: 0, dir: 1, t: r2() * 100, level });
     mobCount++;
   }
 }
@@ -310,7 +388,7 @@ function addMob(x, y, type) {
     cd: 0, hitT: 0, dir: 1, t: rnd() * 100 });
 }
 function curObjs() { return G.mode === 'surface' ? objs : caveObjs; }
-function curMap() { return G.mode === 'surface' ? map : cave; }
+function curMap() { return G.mode === 'surface' ? map : caves[(G.caveLevel || 1) - 1]; }
 function mapW() { return G.mode === 'surface' ? MW : CW; }
 function mapH() { return G.mode === 'surface' ? MH : CH; }
 
@@ -335,6 +413,35 @@ const NPCS = {
       ['打不过就跑，矿洞出口在出生点。'],
     ], heartGift: { name: '星羽坠', desc: '体力上限 +20' } },
 };
+/* 村民白天在自家附近散步，夜里回原位 */
+for (const id in NPCS) {
+  NPCS[id].baseX = NPCS[id].x;
+  NPCS[id].baseY = NPCS[id].y;
+  NPCS[id].wanderT = Math.random() * 4;
+  NPCS[id].tx = NPCS[id].x;
+  NPCS[id].ty = NPCS[id].y;
+}
+function updateNpcs(dt) {
+  if (G.mode !== 'surface' || G.pause) return;
+  const night = G.minute >= 19 * 60 || G.minute < 5 * 60;
+  for (const id in NPCS) {
+    const n = NPCS[id];
+    n.wanderT -= dt;
+    if (night) {
+      n.tx = n.baseX; n.ty = n.baseY;
+    } else if (n.wanderT <= 0) {
+      n.wanderT = 2.5 + rnd() * 3;
+      n.tx = n.baseX + (rnd() * 2 - 1) * 20;
+      n.ty = n.baseY + (rnd() * 2 - 1) * 8;
+    }
+    const dx = n.tx - n.x, dy = n.ty - n.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 2) {
+      n.x += dx / d * Math.min(1.2, d * 0.5 * dt * 8);
+      n.y += dy / d * Math.min(1.2, d * 0.5 * dt * 8);
+    }
+  }
+}
 
 /* 归星灯 */
 const LAMP = { x: 12 * T, y: 9 * T - 8, repaired: false };
@@ -343,7 +450,7 @@ const LAMP = { x: 12 * T, y: 9 * T - 8, repaired: false };
 const P = {
   x: 20 * T, y: 9 * T, dir: 0,   // 0下 1上 2左 3右
   walkT: 0, moving: false, atkCd: 0, hitT: 0,
-  vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T + 4 },
+  vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T - 4 },
 };
 
 /* ---------------- 输入 ---------------- */
@@ -470,7 +577,10 @@ function interact() {
 
   /* 矿洞出入口 */
   const pt = tileAt(m, Math.floor((P.x + 8) / T), Math.floor((P.y + 12) / T));
-  if (t === TL.MINE || pt === TL.MINE) { transferMap(); return; }
+  if (t === TL.MINE || pt === TL.MINE || t === TL.STAIRS || pt === TL.STAIRS) {
+    transferMap(t === TL.STAIRS || pt === TL.STAIRS);
+    return;
+  }
   /* 归星灯 */
   if (o && o.type === 'lamp') { tryRepairLamp(); return; }
   /* 树/石/矿 */
@@ -495,6 +605,7 @@ function interact() {
       const item = CROPS[crop.seed].item;
       invAdd(item, crop.yield || 1);
       removeCrop(crop);
+      unlock('first_harvest');
       floatText(f.x * T + 8, f.y * T + 4, '+' + ITEMS[item].name + '×' + (crop.yield || 1), '#8be08b');
       particles(f.x * T + 8, f.y * T + 8, '#8be08b', 8);
       sfx('harvest');
@@ -556,6 +667,7 @@ function mineObj(o) {
       o.type === 'oreCopper' ? [['copper', 1 + Math.floor(rnd() * 2)]] :
       [['stardust', 1]];
     for (const [id, n] of drops) { invAdd(id, n); floatText(o.x, o.y, '+' + ITEMS[id].name + '×' + n, '#ffd98a'); }
+    if (o.type.startsWith('ore')) unlock('first_mine');
     const arr = curObjs();
     arr.splice(arr.indexOf(o), 1);
     particles(o.x + 8, o.y + 8, '#e8b84b', 10);
@@ -564,13 +676,24 @@ function mineObj(o) {
 }
 
 /* ---------------- 矿洞切换 ---------------- */
-function transferMap() {
+function transferMap(descend = false) {
   if (G.mode === 'surface') {
     G.mode = 'cave';
+    G.caveLevel = 1;
     P.x = P.spawnCave.x; P.y = P.spawnCave.y;
-    toast('进入矿洞 —— 深处有星辉矿，也有怪物');
+    toast('进入矿洞第 1 层 —— 深处有星辉矿，也有怪物');
+  } else if (descend && G.caveLevel < 3) {
+    G.caveLevel++;
+    unlock('deep' + G.caveLevel);
+    P.x = P.spawnCave.x; P.y = P.spawnCave.y;
+    toast('下到矿洞第 ' + G.caveLevel + ' 层 —— 星辉矿更多，怪物更强');
+  } else if (!descend && G.caveLevel > 1) {
+    G.caveLevel--;
+    P.x = P.spawnCave.x; P.y = P.spawnCave.y;
+    toast('回到矿洞第 ' + G.caveLevel + ' 层');
   } else {
     G.mode = 'surface';
+    G.caveLevel = 1;
     P.x = 42 * T + 8; P.y = 8 * T + 8;
     toast('回到地面');
   }
@@ -579,7 +702,7 @@ function transferMap() {
   rebuildActiveMobs();
 }
 function rebuildActiveMobs() {
-  mobsActive = G.mode === 'cave' ? mobs : [];
+  mobsActive = G.mode === 'cave' ? mobs.filter(m => (m.level || 1) === (G.caveLevel || 1)) : [];
 }
 
 /* ---------------- 战斗 ---------------- */
@@ -613,8 +736,13 @@ function killMob(m) {
   mobsActive = mobsActive.filter(x => x !== m);
   particles(m.x, m.y, '#8be08b', 10);
   sfx('kill');
+  unlock('first_kill');
   if (m.type === 'slime' && rnd() < 0.4) { invAdd('stone', 1); floatText(m.x, m.y, '+石头', '#9aa4b2'); }
   if (m.type === 'bat' && rnd() < 0.25) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
+  if (m.type === 'spider') {
+    if (rnd() < 0.45) { invAdd('copper', 1); floatText(m.x, m.y, '+铜矿', '#e8913a'); }
+    if (rnd() < 0.2) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
+  }
 }
 let swingT = 0, swingOx = 0, swingOy = 0;
 function swingFx(ox, oy) { swingT = 0.15; swingOx = ox; swingOy = oy; }
@@ -628,10 +756,10 @@ function updateMobs(dt) {
     const dx = P.x - m.x, dy = P.y - m.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 140) continue;
-    const spd = m.type === 'bat' ? 1.6 : 0.9;
+    const spd = m.type === 'bat' ? 1.6 : m.type === 'spider' ? 1.1 : 0.9;
     if (dist > 13) {
       const nx = m.x + dx / dist * spd, ny = m.y + dy / dist * spd;
-      const wt = tileAt(cave, Math.floor(nx / T), Math.floor(ny / T));
+      const wt = tileAt(curMap(), Math.floor(nx / T), Math.floor(ny / T));
       if (wt !== TL.CAVEWALL) { m.x = nx; m.y = ny; }
       m.dir = dx > 0 ? 1 : -1;
     } else if (m.cd <= 0 && dist < 15) {
@@ -679,11 +807,12 @@ function nextDay(fainted) {
   /* 价格/订单/好感重置 */
   rollPrices();
   rollOrder();
+  refreshFestival();
   G.talked = {}; G.gifted = {};
-  genCave();
+  genCave(1); genCave(2); genCave(3);
   if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
   save();
-  toast('第 ' + G.day + ' 天 —— ' + (fainted ? '（昨天晕倒了）' : '新的一天'));
+  toast((G.festival ? '🎪 集市日！今天所有收购价 ×1.5 —— ' : '') + '第 ' + G.day + ' 天' + (fainted ? '（昨天晕倒了）' : ''));
   renderHotbar(); updateHud();
   closePanels();
 }
@@ -719,6 +848,9 @@ function deliverOrder() {
   if (!o || G.orderDone || invGet(o.item) < o.need) { closeDialog(); return; }
   invTake(o.item, o.need);
   G.orderDone = true;
+  G.orderCount++;
+  if (G.orderCount >= 3) unlock('order3');
+  checkRich();
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
@@ -727,10 +859,12 @@ function deliverOrder() {
   updateHud();
 }
 function applyHeartGift(id) {
+  unlock('hearts5');
   if (id === 'qinghe') { toast('青禾：以后种子给你打 8 折！'); G.discount = true; }
   if (id === 'laotie') { invAdd('ingot', 2); toast('老铁：这两块铜锭拿去修灯！'); }
   if (id === 'aying') { G.maxEnergy = 120; G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
   sfx('gift');
+  if (Object.values(G.hearts).every(h => h >= 5)) unlock('full_hearts');
 }
 function openGift(id) {
   const giftables = ['radish', 'tomato', 'berry'].filter(x => invGet(x) > 0);
@@ -785,11 +919,12 @@ function openShop(id) {
         <button class="btn ghost" data-tool="${k}" ${has ? 'disabled' : ''}>${has ? '已拥有' : t.cost + ' 金'}</button></div>`;
     }
   }
-  html += `<p style="margin-top:10px;color:var(--gold);">出售你的物品：</p>`;
+  html += `<p style="margin-top:10px;color:var(--gold);">出售你的物品：${G.festival ? '（🎪 集市日收购价 ×1.5）' : ''}</p>`;
   for (const it of sellable) {
     if (!invGet(it)) continue;
+    const sellPrice = Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
     html += `<div class="shoprow"><span class="nm">${ITEMS[it].name} ×${invGet(it)}</span>
-      <button class="btn ghost" data-sell="${it}">卖 ${G.prices[it]} 金/个</button></div>`;
+      <button class="btn ghost" data-sell="${it}">卖 ${sellPrice} 金/个</button></div>`;
   }
   html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
   showPanel('🛒 ' + seller.name + '的商店', html, onShopClick);
@@ -804,13 +939,15 @@ function onShopClick(e) {
     const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
     if (G.coins < cost) { toast('金币不足'); return; }
     G.coins -= cost; invAdd(it, 1);
+    checkRich();
     sfx('coin');
     openShop('qinghe');
     return;
   }
   if (el.dataset.sell) {
     const it = el.dataset.sell;
-    invTake(it, 1); G.coins += G.prices[it];
+    invTake(it, 1); G.coins += Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
+    checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
     return;
@@ -856,12 +993,17 @@ function openBuild() {
   });
 }
 function openHelp() {
+  const achRows = Object.entries(ACH).map(([id, a]) =>
+    `<div class="shoprow"><span class="nm">${G.ach[id] ? '✅' : '🔒'} ${a.name}</span><span class="pr">${a.desc}</span></div>`).join('');
   showPanel('📖 帮助', `
     <p><b style="color:var(--gold);">目标</b>：集齐 木材×12、铜锭×3、星屑×3，点亮村中的归星灯。</p>
     <p><b>来源</b>：木材 = 砍树（2-3/棵）；铜矿 = 矿洞橙色矿（3 铜矿 → 老铁炼 1 铜锭）；星屑 = 矿洞深处的星辉矿 + 蝙蝠掉落。</p>
     <p><b>节奏</b>：白天种田卖钱 → 夜里下矿 → 2 点前回家睡觉（否则晕倒 -10 金）。</p>
     <p><b>体力</b>：干活消耗，睡觉回满；吃作物 +15。</p>
     <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
+    <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
+    <p style="margin-top:10px;color:var(--gold);">成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
+    ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button></div>`,
     e => { if (e.target.closest('button')) closePanels(); });
 }
@@ -874,6 +1016,8 @@ function placeBuild(kind) {
     if (!invTake(it, n)) { toast('材料不足：' + ITEMS[it].name + '×' + n); return; }
   }
   addObj({ x: f.x * T, y: f.y * T, type: 'built', kind, w: b.w, h: b.h, solid: b.solid, built: true });
+  G.buildCount++;
+  if (G.buildCount >= 3) unlock('builder');
   sfx('build');
   particles(f.x * T + 8, f.y * T + 8, '#e8b84b', 10);
   toast('建好了：' + b.name);
@@ -890,6 +1034,8 @@ function tryRepairLamp() {
   for (const [it, n] of Object.entries(need)) invTake(it, n);
   LAMP.repaired = true;
   G.won = true;
+  unlock('win');
+  if (G.day <= 5) unlock('speed_win');
   sfx('win');
   particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
   showPanel('⭐ 归星灯修复完成！',
@@ -910,6 +1056,9 @@ function eatSelected() {
   G.energy = Math.min(G.maxEnergy, G.energy + 15);
   floatText(P.x, P.y - 8, '+15 体力', '#5fd68b');
   sfx('eat');
+}
+function checkRich() {
+  if (G.coins >= 500) unlock('rich');
 }
 
 /* ---------------- 音频（WebAudio 合成） ---------------- */
@@ -954,6 +1103,26 @@ function sfx(name) {
     win:    () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.06), i * 140)); },
   };
   (s[name] || (() => {}))();
+}
+
+/* ---------------- 环境音乐（程序化 BGM） ---------------- */
+const BGM_PATTERNS = {
+  day:   [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 659.25, 523.25],
+  night: [392.00, 466.16, 523.25, 466.16, 349.23, 466.16, 523.25, 392.00],
+  cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
+};
+let bgmStep = 0, bgmTimer = 0;
+function updateBgm(dt) {
+  if (MUTED || !AC) return;          // 静音或尚未解锁音频
+  bgmTimer -= dt;
+  if (bgmTimer <= 0) {
+    bgmTimer = 0.42;
+    const pat = G.mode === 'cave' ? BGM_PATTERNS.cave : (darkness() > 0.3 ? BGM_PATTERNS.night : BGM_PATTERNS.day);
+    const f = pat[bgmStep % pat.length];
+    bgmStep++;
+    tone(f, 0.5, 'triangle', 0.018);
+    if (bgmStep % 4 === 0) tone(f / 2, 0.7, 'sine', 0.02);
+  }
 }
 
 /* ---------------- 粒子与飘字 ---------------- */
@@ -1109,9 +1278,11 @@ function fmtTime() {
   return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 function updateHud() {
-  document.getElementById('hud-day').innerHTML = '第 <b>' + G.day + '</b> 天';
+  document.getElementById('hud-day').innerHTML = '第 <b>' + G.day + '</b> 天' + (G.festival ? ' 🎪' : '');
   document.getElementById('hud-time').innerHTML = (G.minute >= 19 * 60 || G.minute < 5 * 60 ? '🌙' : '☀️') + ' <b>' + fmtTime() + '</b>';
   document.getElementById('hud-coins').textContent = G.coins;
+  document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
+  document.getElementById('hud-cave-txt').textContent = '矿洞 L' + (G.caveLevel || 1) + '/3';
   document.getElementById('hud-hp').textContent = Math.max(0, Math.round(G.hp));
   document.getElementById('hud-stam').style.width = Math.max(0, G.energy / G.maxEnergy * 100) + '%';
   const o = G.order;
@@ -1161,6 +1332,7 @@ function save() {
       day: G.day, minute: G.minute, energy: G.energy, hp: G.hp, coins: G.coins, inv: G.inv,
       hearts: G.hearts, tools: G.tools, prices: G.prices, order: G.order, orderDone: G.orderDone,
       won: G.won, discount: G.discount, lamp: LAMP.repaired,
+      ach: G.ach, orderCount: G.orderCount, buildCount: G.buildCount,
       npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
       crops: objs.filter(o => o.type === 'crop').map(o => ({ x: o.x, y: o.y, seed: o.seed, stage: o.stage, watered: o.watered, yield: o.yield })),
       built: objs.filter(o => o.built).map(o => ({ x: o.x, y: o.y, kind: o.kind })),
@@ -1174,7 +1346,8 @@ function load() {
     if (!s) return false;
     Object.assign(G, { day: s.day, minute: s.minute, energy: s.energy, hp: s.hp, coins: s.coins,
       inv: s.inv, hearts: s.hearts, tools: s.tools, prices: s.prices, order: s.order,
-      orderDone: s.orderDone, won: s.won, discount: s.discount });
+      orderDone: s.orderDone, won: s.won, discount: s.discount,
+      ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0 });
     LAMP.repaired = s.lamp;
     NPCS.qinghe.heartGiven = s.npcGifts.qinghe; NPCS.laotie.heartGiven = s.npcGifts.laotie; NPCS.aying.heartGiven = s.npcGifts.aying;
     if (s.npcGifts.aying) G.maxEnergy = 120;
@@ -1201,6 +1374,7 @@ function tileCanvas(type, variant, frame) {
   c.fillStyle = {
     [TL.GRASS]: '#4e9a3a', [TL.SOIL]: '#8a5a3b', [TL.SOILWET]: '#6b4530', [TL.PATH]: '#a89a78',
     [TL.WATER]: '#3d8fd6', [TL.WALL]: '#5a6472', [TL.CAVEFLOOR]: '#3a3f4a', [TL.CAVEWALL]: '#2a2f38', [TL.MINE]: '#1a1c26',
+    [TL.STAIRS]: '#1a1c26',
   }[type];
   c.fillRect(0, 0, T, T);
   switch (type) {
@@ -1243,6 +1417,13 @@ function tileCanvas(type, variant, frame) {
       c.fillStyle = '#242836'; c.fillRect(0, 0, T, T);
       c.fillStyle = '#8a5a3b'; c.fillRect(2, 13, 12, 1); c.fillRect(4, 9, 8, 1); c.fillRect(6, 5, 4, 1);
       c.fillStyle = '#1a1c26'; c.fillRect(1, 1, T - 2, 2);
+      break;
+    case TL.STAIRS:
+      c.fillStyle = '#242836'; c.fillRect(0, 0, T, T);
+      c.fillStyle = '#8a5a3b';
+      c.fillRect(6, 2, 4, 1); c.fillRect(4, 6, 8, 1); c.fillRect(2, 10, 12, 1);
+      c.fillStyle = '#1a1c26'; c.fillRect(1, 14, T - 2, 2);
+      c.fillStyle = '#c9a24a'; c.fillRect(7, 0, 2, 2);
       break;
   }
   tileCache[key] = cv;
@@ -1437,6 +1618,13 @@ function render() {
       if (mb.type === 'slime') {
         const spr = (Math.floor(mb.t * 3) % 2 === 0) ? P_SLIME1 : P_SLIME2;
         ctx.drawImage(spr, Math.round(mb.x - 8), Math.round(mb.y - 8 + Math.sin(mb.t * 4) * 1.5));
+      } else if (mb.type === 'spider') {
+        const spr = (Math.floor(mb.t * 5) % 2 === 0) ? P_SPIDER1 : P_SPIDER2;
+        ctx.save();
+        if (mb.dir < 0) { ctx.translate(Math.round(mb.x) + 8, Math.round(mb.y - 8)); ctx.scale(-1, 1); }
+        else ctx.translate(Math.round(mb.x - 8), Math.round(mb.y - 8));
+        ctx.drawImage(spr, 0, 0);
+        ctx.restore();
       } else {
         const spr = (Math.floor(mb.t * 6) % 2 === 0) ? P_BAT1 : P_BAT2;
         ctx.save();
@@ -1558,12 +1746,14 @@ function update(dt) {
   /* 交互距离提示 */
   updateHint();
   P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
+  updateBgm(dt);
   if (swingT > 0) swingT -= dt;
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
   waterT += dt;
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
+  updateNpcs(dt);
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
     p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.02;
@@ -1588,7 +1778,8 @@ function updateHint() {
   const m = curMap();
   const t = tileAt(m, f.x, f.y);
   let txt = '';
-  if (t === TL.MINE) txt = 'E：' + (G.mode === 'surface' ? '进入矿洞' : '回到地面');
+  if (t === TL.MINE) txt = 'E：' + (G.mode === 'surface' ? '进入矿洞' : (G.caveLevel > 1 ? '回到上层' : '回到地面'));
+  else if (t === TL.STAIRS) txt = 'E：下到矿洞第 ' + (G.caveLevel + 1) + ' 层（更深 · 更富 · 更险）';
   else if (t === TL.GRASS) txt = 'E：锄地 ｜ 选中种子可播种';
   else if (t === TL.SOIL || t === TL.SOILWET) txt = 'E：播种 / 浇水';
   else {
@@ -1625,10 +1816,11 @@ function init() {
   genSurface();
   rollPrices();
   rollOrder();
-  genCave();
+  genCave(1); genCave(2); genCave(3);
   addObj({ x: LAMP.x, y: LAMP.y, type: 'lamp', solid: false });
   rebuildActiveMobs();
   const loaded = load();
+  refreshFestival();
   renderHotbar();
   updateHud();
   /* 钩子 */
@@ -1710,6 +1902,21 @@ function runSelfTest() {
     G.mode = 'surface';
     interact();
     m += ' SLEEP=' + (G.day === day0 + 1 ? 'OK' : 'FAIL');
+    /* 深层矿洞：下到 L2 再返回 */
+    try {
+      G.mode = 'cave'; G.caveLevel = 1;
+      const st = caves[0].t.findIndex(v => v === TL.STAIRS);
+      const sx = st % CW, sy = Math.floor(st / CW);
+      P.x = sx * T; P.y = sy * T; P.dir = 0;
+      interact();
+      const lv2 = G.caveLevel === 2;
+      P.x = P.spawnCave.x; P.y = P.spawnCave.y; P.dir = 2;
+      interact();   // 回到 L1
+      interact();   // 回到地面
+      m += ' DEPTH=' + (lv2 && G.caveLevel === 1 && G.mode === 'surface' ? 'OK' : 'FAIL(' + G.caveLevel + ',' + G.mode + ')');
+    } catch (err) {
+      m += ' DEPTH=EXC(' + err.message + ')';
+    }
     /* 长跑浸泡：连续推进 25 个游戏日 */
     const day1 = G.day;
     try {
@@ -1720,10 +1927,10 @@ function runSelfTest() {
     }
     /* 大铜壶 3×3 浇水 */
     G.tools.canBig = true;
+    G.mode = 'surface';
     setTile(map, 14, 21, TL.SOIL);
     addObj({ x: 14 * T, y: 21 * T, type: 'crop', seed: 'tomSeed', stage: 0, watered: false, solid: false });
     P.x = 14 * T; P.y = 21 * T + 8; P.dir = 1;
-    G.mode = 'surface';
     interact();
     const w3 = cropAt(14, 21);
     m += ' CANBIG=' + (w3 && w3.watered ? 'OK' : 'FAIL');
@@ -1756,7 +1963,14 @@ function runSelfTest() {
     } catch (err) {
       m += ' ECON=EXC(' + err.message + ')';
     }
+    /* 集市日 / 成就 / BGM */
+    G.day = 5; refreshFestival();
+    m += ' FEST=' + (G.festival ? 'OK' : 'FAIL');
+    unlock('first_harvest');
+    m += ' ACH=' + (G.ach.first_harvest ? 'OK' : 'FAIL');
+    m += ' BGM=' + (BGM_PATTERNS.day.length > 0 ? 'OK' : 'FAIL');
     /* 渲染非空 */
+    G.fade = 0;
     render();
     const d = ctx.getImageData(0, 0, VW, VH).data;
     let lit = 0;
