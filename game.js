@@ -282,6 +282,7 @@ const G = {
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
   state: 'title',   // title | play
   actT: 0, actType: null, hitstop: 0,
+  flashT: 0,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -783,6 +784,10 @@ function interact() {
       }
       crop.watered = true;
       particles(f.x * T + 8, f.y * T + 10, '#5fb8ff', 6);
+      /* 水滴飞溅 */
+      for (let i = 0; i < 4; i++) {
+        particles(f.x * T + 4 + rnd() * 8, f.y * T + 6, '#a8dcff', 2);
+      }
       sfx('water');
     }
     return;
@@ -858,6 +863,7 @@ function mineObj(o) {
       [['stardust', 1]];
     for (const [id, n] of drops) { invAdd(id, n); floatText(o.x, o.y, '+' + ITEMS[id].name + '×' + n, '#ffd98a'); }
     if (o.type.startsWith('ore')) unlock('first_mine');
+    if (o.type === 'oreStar' && rnd() < 0.15) { invAdd('stardust', 1); floatText(o.x, o.y - 8, '星辉迸发 +1 星屑', '#8fe0f0'); }
     if (o.type === 'tree') addObj({ x: o.x, y: o.y + 8, type: 'stump', v: o.v, solid: false });
     const arr = curObjs();
     arr.splice(arr.indexOf(o), 1);
@@ -1356,6 +1362,7 @@ function tryRepairLamp() {
   LAMP.lv = 1;
   G.won = true;
   applyLampBuff();
+  G.flashT = 1.1;            // 点亮瞬间全屏光效
   unlock('win');
   if (G.day <= 5) unlock('speed_win');
   sfx('win');
@@ -1382,6 +1389,7 @@ function tryUpgradeLamp() {
   for (const [it, n] of Object.entries(next.cost)) invTake(it, n);
   LAMP.lv = lv + 1;
   applyLampBuff();
+  G.flashT = 1.1;            // 升级全屏光效
   sfx('win');
   particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
   toast('✨ 归星灯升级为「' + LAMP_LV[LAMP.lv - 1].name + '」！' + LAMP_LV[LAMP.lv - 1].buff);
@@ -2385,6 +2393,12 @@ function render() {
     ctx.fillStyle = 'rgba(200,40,40,' + Math.min(0.35, G.hurtFlash).toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
+  /* 星灯点亮/升级：金色全屏渐隐光效 */
+  if (G.flashT > 0) {
+    const a = Math.min(0.85, G.flashT * 1.4);
+    ctx.fillStyle = 'rgba(255,225,150,' + a.toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
 }
 function drawShadow(x, y) {
   ctx.fillStyle = 'rgba(0,0,0,.22)';
@@ -2485,6 +2499,7 @@ function update(dt) {
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
   if (G.hurtFlash > 0) G.hurtFlash -= dt;
+  if (G.flashT > 0) G.flashT -= dt;
   waterT += dt;
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
