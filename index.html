@@ -70,7 +70,7 @@ canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-render
   .chip{font-size:10px;padding:2px 6px;}
   #hud{flex-wrap:nowrap;overflow-x:auto;}
 }
-#ach-banner{position:absolute;top:12%;left:50%;transform:translateX(-50%);display:none;z-index:30;
+#ach-banner{position:absolute;top:20%;left:50%;transform:translateX(-50%);display:none;z-index:30;
   background:linear-gradient(135deg,#2a2f3e,#1a1f2c);border:3px solid #f0c866;padding:10px 22px;text-align:center;
   box-shadow:0 6px 0 rgba(0,0,0,.5), inset 0 0 0 2px #10151f;max-width:86%;}
 #ach-banner b{display:block;color:#ffe9b0;font-size:16px;letter-spacing:1px;}
@@ -1762,6 +1762,15 @@ function updateBgm(dt) {
       if (G.raining || (G.season || 0) === 3) {
         tone(140 + rnd() * 60, 0.9, 'sawtooth', 0.01, 90 + rnd() * 40);
       }
+    }
+  }
+  /* 濒死心跳 */
+  if (G.hp <= 5 && G.hp > 0 && G.state === 'play') {
+    G.heartT = (G.heartT || 0) - dt;
+    if (G.heartT <= 0) {
+      G.heartT = 0.9;
+      tone(70, 0.12, 'sine', 0.06);
+      setTimeout(() => tone(55, 0.1, 'sine', 0.05), 160);
     }
   }
 }

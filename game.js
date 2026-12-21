@@ -1630,6 +1630,15 @@ function updateBgm(dt) {
       }
     }
   }
+  /* 濒死心跳 */
+  if (G.hp <= 5 && G.hp > 0 && G.state === 'play') {
+    G.heartT = (G.heartT || 0) - dt;
+    if (G.heartT <= 0) {
+      G.heartT = 0.9;
+      tone(70, 0.12, 'sine', 0.06);
+      setTimeout(() => tone(55, 0.1, 'sine', 0.05), 160);
+    }
+  }
 }
 
 /* ---------------- 粒子与飘字 ---------------- */
