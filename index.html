@@ -324,6 +324,16 @@ function rollOrder() {
 }
 function refreshFestival() { G.festival = G.day % 5 === 0; }
 
+/* 四季：每 7 天轮换（视觉调色板 + HUD 图标） */
+const SEASONS = [
+  { name: '春', icon: '🍃', grass: '#4e9a3a', grassD: '#3d7a2e', grassL: '#6fbd50', tree: '#4e9a3a', treeL: '#6fbd50' },
+  { name: '夏', icon: '☀️', grass: '#3f8f2e', grassD: '#2f7223', grassL: '#5cab42', tree: '#3d8f2e', treeL: '#5cab42' },
+  { name: '秋', icon: '🍂', grass: '#b8914a', grassD: '#96752f', grassL: '#d9b968', tree: '#c96a3a', treeL: '#e09158' },
+  { name: '冬', icon: '❄️', grass: '#c9d4e2', grassD: '#aab8cc', grassL: '#e8eef7', tree: '#8a93a5', treeL: '#aab8cc' },
+];
+function refreshSeason() { G.season = Math.floor((G.day - 1) / 7) % 4; }
+function seasonPal() { return SEASONS[G.season || 0]; }
+
 /* ---------------- 成就 ---------------- */
 const ACH = {
   first_harvest: { name: '初次收获', desc: '收获第一批作物' },
@@ -960,10 +970,12 @@ function nextDay(fainted) {
   rollPrices();
   rollOrder();
   refreshFestival();
+  refreshSeason();
   G.talked = {}; G.gifted = {};
   genCave(1); genCave(2); genCave(3);
   if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
   save();
+  if (G.day % 7 === 1) toast('🍂 季节更替：进入' + seasonPal().name + '季');
   toast((G.festival ? '🎪 集市日！今天所有收购价 ×1.5 —— ' : '') + '第 ' + G.day + ' 天' + (fainted ? '（昨天晕倒了）' : ''));
   const rec = { h: G.dayStats.harvested, e: G.dayStats.earned };
   G.dayStats = { harvested: 0, earned: 0 };
@@ -1463,7 +1475,7 @@ function fmtTime() {
   return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 function updateHud() {
-  document.getElementById('hud-day').innerHTML = '第 <b>' + G.day + '</b> 天' + (G.festival ? ' 🎪' : '');
+  document.getElementById('hud-day').innerHTML = '第 <b>' + G.day + '</b> 天 ' + seasonPal().icon + (G.festival ? ' 🎪' : '');
   document.getElementById('hud-time').innerHTML = (G.minute >= 19 * 60 || G.minute < 5 * 60 ? '🌙' : '☀️') + ' <b>' + fmtTime() + '</b>';
   document.getElementById('hud-coins').textContent = G.coins;
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
@@ -1559,7 +1571,7 @@ function load() {
 /* ---------------- 瓦片绘制 ---------------- */
 const tileCache = {};
 function tileCanvas(type, variant, frame) {
-  const key = type + '_' + variant + '_' + frame;
+  const key = type + '_' + variant + '_' + frame + '_' + (G.season || 0);
   if (tileCache[key]) return tileCache[key];
   const cv = document.createElement('canvas');
   cv.width = cv.height = T;
@@ -1567,14 +1579,14 @@ function tileCanvas(type, variant, frame) {
   const R = mulberry32(1000 + type * 131 + variant * 17);
   const dot = (n, col) => { for (let i = 0; i < n; i++) { c.fillStyle = col; c.fillRect(Math.floor(R() * T), Math.floor(R() * T), 1, 1); } };
   c.fillStyle = {
-    [TL.GRASS]: '#4e9a3a', [TL.SOIL]: '#8a5a3b', [TL.SOILWET]: '#6b4530', [TL.PATH]: '#a89a78',
+    [TL.GRASS]: seasonPal().grass, [TL.SOIL]: '#8a5a3b', [TL.SOILWET]: '#6b4530', [TL.PATH]: '#a89a78',
     [TL.WATER]: '#3d8fd6', [TL.WALL]: '#5a6472', [TL.CAVEFLOOR]: '#3a3f4a', [TL.CAVEWALL]: '#2a2f38', [TL.MINE]: '#1a1c26',
     [TL.STAIRS]: '#1a1c26',
   }[type];
   c.fillRect(0, 0, T, T);
   switch (type) {
     case TL.GRASS:
-      dot(14, '#3d7a2e'); dot(8, '#6fbd50'); dot(3, '#7fce5f');
+      dot(14, seasonPal().grassD); dot(8, seasonPal().grassL); dot(3, seasonPal().grassL);
       break;
     case TL.SOIL:
       c.fillStyle = '#6b4530';
@@ -1596,8 +1608,8 @@ function tileCanvas(type, variant, frame) {
       for (let y = 4 - frame * 2; y < T; y += 6) c.fillRect(4, y, 6, 1);
       break;
     case TL.WALL:
-      c.fillStyle = '#4e9a3a'; c.fillRect(0, 0, T, 4);
-      c.fillStyle = '#6fbd50'; c.fillRect(0, 3, T, 1);
+      c.fillStyle = seasonPal().grass; c.fillRect(0, 0, T, 4);
+      c.fillStyle = seasonPal().grassL; c.fillRect(0, 3, T, 1);
       c.fillStyle = '#4a5260'; c.fillRect(0, 4, T, 2);
       dot(8, '#4a5260'); dot(4, '#6a7488');
       break;
@@ -1633,9 +1645,9 @@ function drawObjSprite(o, c) {
   if (o.type === 'tree') {
     c.fillStyle = '#6b4530'; c.fillRect(ox + 6, oy + 12, 4, 8);
     c.fillStyle = '#8a5a3b'; c.fillRect(ox + 6, oy + 12, 2, 8);
-    c.fillStyle = o.v ? '#3d7a2e' : '#4e9a3a';
+    c.fillStyle = seasonPal().tree;
     c.fillRect(ox + 2, oy + 2, 12, 10); c.fillRect(ox + 4, oy, 8, 4);
-    c.fillStyle = o.v ? '#5cab42' : '#6fbd50';
+    c.fillStyle = seasonPal().treeL;
     c.fillRect(ox + 4, oy + 4, 4, 3); c.fillRect(ox + 8, oy + 6, 4, 3);
   } else if (o.type === 'rock') {
     c.fillStyle = '#8a93a5';
@@ -2079,6 +2091,7 @@ function init() {
   rebuildActiveMobs();
   const loaded = load();
   refreshFestival();
+  refreshSeason();
   renderHotbar();
   updateHud();
   /* 钩子 */
@@ -2086,6 +2099,7 @@ function init() {
   if (vh === '#v=night') { G.minute = 22 * 60; P.x = 12 * T; P.y = 10 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
   if (vh === '#v=cave') { G.mode = 'cave'; P.x = 3 * T + 4; P.y = 3 * T + 4; rebuildActiveMobs(); }
   if (vh === '#v=day') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
+  if (vh === '#v=autumn') { G.day = 18; refreshSeason(); G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
   if (vh === '#v=shop') { G.minute = 10 * 60; P.x = 5 * T; P.y = 11 * T; openShop('qinghe'); }
   if (vh === '#v=build') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; invAdd('wood', 10); invAdd('ingot', 5); invAdd('stardust', 3); openBuild(); }
   if (vh === '#selftest') runSelfTest();
