@@ -64,6 +64,12 @@ canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-render
 #title .t-press{margin-top:34px;font-family:Consolas,monospace;font-size:15px;color:#ffe9b0;animation:blink 1.2s steps(2) infinite;}
 #title .t-keys{margin-top:10px;font-size:12px;color:#8b96ad;letter-spacing:1px;}
 @keyframes blink{50%{opacity:.15;}}
+.slot.sel img{animation:slotbob 1s steps(2) infinite;}
+@keyframes slotbob{50%{transform:translateY(-3px);}}
+@media (max-height:480px){
+  .chip{font-size:10px;padding:2px 6px;}
+  #hud{flex-wrap:nowrap;overflow-x:auto;}
+}
 </style>
 </head>
 <body>
