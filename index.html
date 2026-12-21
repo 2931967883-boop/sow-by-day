@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>昼耕夜掘 Sow by Day, Mine by Night · 像素农场×矿洞 原型</title>
+<style>
+:root{--gold:#e8b84b;--panel:#131a28;--line:#2a3550;--dim:#8b96ad;--txt:#e6eaf2;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{background:#0b0e14;color:var(--txt);font-family:"Microsoft YaHei","PingFang SC",monospace;overflow:hidden;}
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#07090d;}
+#cvwrap{position:relative;width:100%;max-width:1060px;aspect-ratio:16/9;}
+canvas#game{width:100%;height:100%;display:block;background:#0d1119;image-rendering:pixelated;image-rendering:crisp-edges;}
+/* ---- HUD ---- */
+#hud{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:8px;pointer-events:none;z-index:5;}
+.chip{background:rgba(13,17,25,.82);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:13px;color:#cdd6e6;white-space:nowrap;}
+.chip b{color:var(--gold);}
+#hud-right{margin-left:auto;display:flex;gap:8px;}
+.bar{width:110px;height:8px;background:#262d3f;border-radius:4px;overflow:hidden;margin-top:3px;}
+.bar i{display:block;height:100%;transition:width .2s;}
+#hotbar{position:absolute;left:8px;bottom:8px;display:flex;gap:5px;pointer-events:auto;z-index:5;}
+.slot{width:46px;height:46px;background:rgba(13,17,25,.85);border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;}
+.slot:hover{border-color:var(--gold);}
+.slot.sel{outline:2px solid var(--gold);}
+.slot canvas{image-rendering:pixelated;}
+.slot .n{position:absolute;right:3px;bottom:1px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000;}
+#toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:rgba(19,26,40,.92);border:1px solid #3a4a70;color:var(--gold);border-radius:10px;padding:7px 18px;font-size:14px;z-index:6;transition:opacity .3s;pointer-events:none;}
+/* ---- 对话框/面板 ---- */
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:20;background:rgba(5,8,14,.55);}
+.overlay.on{display:flex;}
+.panel{background:linear-gradient(180deg,#1c2436,#121826);border:1px solid #33405f;border-radius:14px;padding:18px 24px;max-width:520px;width:92%;max-height:86%;overflow:auto;}
+.panel h2{font-size:19px;color:var(--gold);margin-bottom:8px;border-left:3px solid var(--gold);padding-left:10px;}
+.panel p{font-size:13.5px;color:#c6cedd;line-height:1.8;}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.btn{background:linear-gradient(135deg,#f0c866,#d9a83e);color:#231a05;font-weight:700;padding:8px 18px;border-radius:8px;border:0;cursor:pointer;font-size:13.5px;}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(232,184,75,.3);}
+.btn.ghost{background:#1a2334;color:#cdd6e6;border:1px solid var(--line);}
+.btn.ghost:hover{box-shadow:none;}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+.shoprow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:7px 12px;margin-top:8px;background:#161e2e;font-size:13.5px;}
+.shoprow .nm{color:#e6eaf2;}
+.shoprow .pr{color:var(--gold);font-size:12px;}
+.heart{color:#ff6b8a;font-size:12px;letter-spacing:1px;}
+.hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);font-size:12px;color:#8b96ad;z-index:6;pointer-events:none;}
+#dialog{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);width:82%;max-width:640px;background:rgba(13,17,25,.92);border:1px solid #3a4a70;border-radius:12px;padding:12px 16px;z-index:10;display:none;font-size:14px;line-height:1.8;}
+#dialog .who{color:var(--gold);font-weight:700;}
+#dialog .dlgbtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;}
+#touch{position:absolute;right:10px;bottom:10px;display:none;z-index:30;gap:6px;}
+#touch button{width:58px;height:44px;background:rgba(19,26,40,.85);border:1px solid var(--line);border-radius:9px;color:#cdd6e6;font-size:16px;}
+#touch .dpad{display:grid;grid-template-columns:repeat(3,44px);gap:4px;}
+@media(pointer:coarse){#touch{display:flex;flex-direction:column;align-items:flex-end;}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cvwrap">
+    <canvas id="game" width="480" height="270"></canvas>
+    <div id="hud">
+      <div class="chip" id="hud-day">第 <b>1</b> 天</div>
+      <div class="chip" id="hud-time">⏱ <b>06:00</b></div>
+      <div class="chip">💰 <b id="hud-coins">0</b></div>
+      <div class="chip" id="hud-order">📜 <span id="hud-order-txt">—</span></div>
+      <div id="hud-right">
+        <div class="chip">❤️<b id="hud-hp">20</b></div>
+        <div class="chip">⚡ <div class="bar"><i id="hud-stam" style="background:#5fd68b;width:100%"></i></div></div>
+      </div>
+    </div>
+    <div id="hotbar"></div>
+    <div id="dialog"></div>
+    <div id="toast"></div>
+    <div class="hint" id="hint">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃东西 · G 送礼</div>
+    <div class="overlay" id="ovl"><div class="panel" id="panel"></div></div>
+    <div id="touch">
+      <div class="dpad">
+        <button data-k="up">▲</button>
+        <div></div><div></div>
+        <button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button data-k="act" style="width:80px;">互动</button>
+        <button data-k="atk" style="width:80px;">攻击</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* ============================================================
+ * 昼耕夜掘 Sow by Day, Mine by Night
+ * 像素农场 × 矿洞探索：白天种田/社交，夜晚下矿/建造，修复归星灯
+ * 纯逻辑与渲染一体，单文件，零依赖
+ * ============================================================ */
+'use strict';
+
+/* ---------------- 常量 ---------------- */
+const T = 16;                 // 瓦片尺寸
+const VW = 480, VH = 270;     // 逻辑视口
+const MW = 48, MH = 36;       // 地表地图
+const CW = 44, CH = 30;       // 矿洞地图
+
+/* 瓦片 */
+const TL = {
+  GRASS: 0, SOIL: 1, SOILWET: 2, PATH: 3, WATER: 4, WALL: 5, CAVEFLOOR: 6, CAVEWALL: 7, MINE: 8,
+};
+const SOLID_TILE = { [TL.WATER]: 1, [TL.WALL]: 1, [TL.CAVEWALL]: 1, [TL.MINE]: 1 };
+
+/* 物品 */
+const ITEMS = {
+  radish:   { name: '萝卜',   icon: 'radish',   base: 12 },
+  tomato:   { name: '番茄',   icon: 'tomato',   base: 22 },
+  berry:    { name: '星莓',   icon: 'berry',    base: 40 },
+  radSeed:  { name: '萝卜种子', icon: 'radSeed',  base: 5 },
+  tomSeed:  { name: '番茄种子', icon: 'tomSeed',  base: 10 },
+  berSeed:  { name: '星莓种子', icon: 'berSeed',  base: 20 },
+  wood:     { name: '木材',   icon: 'wood',   base: 2 },
+  stone:    { name: '石头',   icon: 'stone',  base: 1 },
+  copper:   { name: '铜矿',   icon: 'copper', base: 6 },
+  ingot:    { name: '铜锭',   icon: 'ingot',  base: 25 },
+  stardust: { name: '星屑',   icon: 'stardust', base: 60 },
+};
+const CROPS = {
+  radSeed: { name: '萝卜', item: 'radish', stages: 3, grow: 2 },   // 2 天熟
+  tomSeed: { name: '番茄', item: 'tomato', stages: 4, grow: 3 },
+  berSeed: { name: '星莓', item: 'berry',  stages: 5, grow: 4 },
+};
+
+/* 经济 */
+const ECO = {
+  startCoins: 50, dayLen: 24 * 60, priceNoise: 0.3,
+  tools: {
+    canBig: { name: '大铜壶', cost: 150, desc: '浇水范围 3×3' },
+    sword2: { name: '铁剑',   cost: 200, desc: '攻击伤害 +1' },
+  },
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rnd = mulberry32(20261222);
+
+/* ---------------- 像素精灵工厂 ---------------- */
+const spriteCache = {};
+function mkSpr(rows, pal) {
+  const key = rows.join('|') + JSON.stringify(pal);
+  if (spriteCache[key]) return spriteCache[key];
+  const h = rows.length, w = rows[0].length;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  for (let y = 0; y < h; y++) {
+    const row = rows[y];
+    for (let x = 0; x < w; x++) {
+      const c = row[x];
+      if (c === '.' || c === ' ') continue;
+      const col = pal[c];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  spriteCache[key] = cv;
+  return cv;
+}
+
+/* 角色基础模板：头部8行 + 身体 + 腿 */
+function charSpr(hair, shirt, shirtD, pants, skin, eye, extra) {
+  const P = { h: hair, s: shirt, d: shirtD, p: pants, k: skin, e: eye, w: '#ffffff' };
+  const head = [
+    '....hhhhhh....',
+    '...hhhhhhhh...',
+    '..hhhhhhhhhh..',
+    '..hkkkkkkkkh..',
+    '..hkwkkkkkkh..'.replace('w', extra && extra.face ? extra.face : 'k'),
+    '..hkkkkkkkkh..',
+    '...kkkkkkkk...',
+    '....kkkkkk....',
+  ];
+  const body = [
+    '..ssssssssss..',
+    '.ssssssssssss.',
+    '.ssssssssssss.',
+    '.skksssssskks.',
+    '.skk.ssss.kkk.',
+    '..ss.ssss.ss..',
+  ];
+  const legs1 = ['..pppp.pppp...', '..ppp...ppp...', '..ppp...ppp...', '..ww....ww....', '..ww....ww....'];
+  const legs2 = ['..pppp.pppp...', '..ppp...ppp...', '...ppp.ppp....', '...ww.ww......', '...ww.ww......'];
+  return { down1: mkSpr([...head, ...body, ...legs1], P), down2: mkSpr([...head, ...body, ...legs2], P),
+    up1: mkSpr([...head.map(r => r.replace(/[ke]/g, 'h')), ...body, ...legs1], P),
+    up2: mkSpr([...head.map(r => r.replace(/[ke]/g, 'h')), ...body, ...legs2], P) };
+}
+
+const P_PLAYER = charSpr('#6b4530', '#4e9a3a', '#3d7a2e', '#3d4a63', '#f2c9a0', '#3a2a1a');
+const P_NPC = {
+  qinghe: charSpr('#2a2a35', '#c0392b', '#9a2e22', '#5a3a2a', '#f2c9a0', '#1a1a24', { face: 'k' }),
+  laotie: charSpr('#9a9aa0', '#4a5a6a', '#38444f', '#3d3a33', '#e8bd92', '#1a1a24'),
+  aying:  charSpr('#3f6b52', '#2a7a6a', '#1f5f52', '#4a3a52', '#f2c9a0', '#0f2a1f'),
+};
+
+/* 怪物 */
+const P_SLIME1 = mkSpr([
+  '................',
+  '....gggggggg....',
+  '..gggggggggggg..',
+  '.gggwgggggggggg.',
+  '.gggggggggggggg.',
+  'gggwgggeeggggggg',
+  'gggggggeeggggggg',
+  'gggggggggggggggg',
+  'gggggggggggggggg',
+  '.gggggggggggggg.',
+  '..gggggggggggg..',
+  '....gggggggg....',
+], { g: '#5fd68b', w: '#c9f2d8', e: '#1a3a28' });
+const P_SLIME2 = mkSpr([
+  '................',
+  '....gggggggg....',
+  '..gggggggggggg..',
+  '.gggggggggggggg.',
+  '.ggwggggggggggg.',
+  'ggggggeegggggggg',
+  'ggggggeegggggggg',
+  'gggwgggggggggggg',
+  'gggggggggggggggg',
+  '.gggggggggggggg.',
+  '..gggggggggggg..',
+  '....gggggggg....',
+], { g: '#5fd68b', w: '#c9f2d8', e: '#1a3a28' });
+const P_BAT1 = mkSpr([
+  '..p..........p..',
+  '..pp........pp..',
+  '.p.p.p....p.p.p.',
+  '..ppp.pp.ppppp..',
+  '....ppp.ppppp...',
+  '.....pppppppp...',
+  '......pppppp....',
+  '....pppeeeppp...',
+  '....pppppppp....',
+  '......pppp......',
+], { p: '#8a5fc0', e: '#ffd27f' });
+const P_BAT2 = mkSpr([
+  '................',
+  '................',
+  '.p..p......p..p.',
+  '.ppppp....ppppp.',
+  '..pppppppppppp..',
+  '...pppppppppp...',
+  '..pppppeepppp...',
+  '...ppppppppp....',
+  '.....pppppp.....',
+  '......pppp......',
+], { p: '#8a5fc0', e: '#ffd27f' });
+
+/* ---------------- 世界状态 ---------------- */
+const G = {
+  day: 1, minute: 6 * 60, energy: 100, maxEnergy: 100, hp: 20, maxHp: 20,
+  coins: ECO.startCoins, inv: { radSeed: 4, tomSeed: 2, berSeed: 1 },
+  prices: {}, order: null, orderDone: false, hearts: { qinghe: 0, laotie: 0, aying: 0 },
+  talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
+  selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 2.5,  // 每分钟真实 0.4s
+  pause: false, dayStart: performance.now(), fade: 0,
+};
+function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
+function invGet(id) { return G.inv[id] || 0; }
+function invTake(id, n) {
+  if ((G.inv[id] || 0) < n) return false;
+  G.inv[id] -= n; if (G.inv[id] <= 0) delete G.inv[id];
+  return true;
+}
+
+/* 当日价格（±30% 波动） */
+function rollPrices() {
+  for (const id in ITEMS) {
+    const noise = 1 + ECO.priceNoise * (rnd() * 2 - 1);
+    G.prices[id] = Math.max(1, Math.round(ITEMS[id].base * noise));
+  }
+}
+/* 每日订单 */
+function rollOrder() {
+  const pool = [['radish', 2], ['radish', 3], ['tomato', 2], ['tomato', 3], ['berry', 1], ['berry', 2]];
+  const pick = pool[Math.floor(rnd() * pool.length)];
+  G.order = { item: pick[0], need: pick[1], have: 0 };
+  G.orderDone = false;
+}
+
+/* ---------------- 地图生成 ---------------- */
+const map = { t: new Uint8Array(MW * MH) };       // 地表
+const cave = { t: new Uint8Array(CW * CH) };       // 矿洞
+const tileAt = (m, x, y) => m.t[y * (m === map ? MW : CW) + x];
+const setTile = (m, x, y, v) => { m.t[y * (m === map ? MW : CW) + x] = v; };
+
+function genSurface() {
+  for (let i = 0; i < MW * MH; i++) map.t[i] = TL.GRASS;
+  /* 边界悬崖 */
+  for (let x = 0; x < MW; x++) { setTile(map, x, 0, TL.WALL); setTile(map, x, MH - 1, TL.WALL); }
+  for (let y = 0; y < MH; y++) { setTile(map, 0, y, TL.WALL); setTile(map, MW - 1, y, TL.WALL); }
+  /* 池塘 */
+  for (let y = 26; y <= 29; y++) for (let x = 36; x <= 40; x++) {
+    if (rnd() < 0.75) setTile(map, x, y, TL.WATER);
+  }
+  /* 路径 */
+  for (let x = 4; x <= 30; x++) setTile(map, x, 12, TL.PATH);
+  for (let y = 12; y <= 28; y++) setTile(map, 24, y, TL.PATH);
+  for (let x = 24; x <= 43; x++) setTile(map, x, 8, TL.PATH);
+  /* 矿洞入口 */
+  setTile(map, 43, 7, TL.MINE); setTile(map, 44, 7, TL.MINE);
+  /* 木屋（玩家的家） */
+  for (let y = 4; y <= 6; y++) for (let x = 18; x <= 20; x++) setTile(map, x, y, TL.WALL);
+  setTile(map, 19, 4, TL.WALL); setTile(map, 19, 5, TL.WALL);
+  setTile(map, 19, 6, TL.PATH);                    // 门
+  /* 商店棚与村民家 */
+  for (let y = 9; y <= 11; y++) for (let x = 4; x <= 6; x++) setTile(map, x, y, TL.WALL);
+  for (let y = 13; y <= 15; y++) for (let x = 5; x <= 7; x++) setTile(map, x, y, TL.WALL);
+  for (let y = 13; y <= 15; y++) for (let x = 9; x <= 11; x++) setTile(map, x, y, TL.WALL);
+  /* 树/石/花 */
+  const spots = [];
+  for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++) {
+    if (tileAt(map, x, y) !== TL.GRASS) continue;
+    if (x >= 6 && x <= 22 && y >= 16 && y <= 28) continue;   // 农场区保持空旷
+    spots.push([x, y]);
+  }
+  for (let i = 0; i < 16 && spots.length; i++) {
+    const idx = Math.floor(rnd() * spots.length);
+    const [x, y] = spots.splice(idx, 1)[0];
+    addObj({ x: x * T, y: y * T, type: 'tree', v: rnd() < 0.5 ? 0 : 1, hp: 4, solid: true });
+  }
+  for (let i = 0; i < 7 && spots.length; i++) {
+    const idx = Math.floor(rnd() * spots.length);
+    const [x, y] = spots.splice(idx, 1)[0];
+    addObj({ x: x * T, y: y * T, type: 'rock', hp: 4, solid: true, drop: 'stone' });
+  }
+  for (let i = 0; i < 22 && spots.length; i++) {
+    const idx = Math.floor(rnd() * spots.length);
+    const [x, y] = spots.splice(idx, 1)[0];
+    addObj({ x: x * T, y: y * T, type: 'flower', v: Math.floor(rnd() * 4), solid: false });
+  }
+}
+
+function genCave() {
+  caveObjs.length = 0;
+  mobs.length = 0;
+  const r2 = mulberry32(5000 + G.day * 77);
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+    setTile(cave, x, y, (x === 0 || y === 0 || x === CW - 1 || y === CH - 1) ? TL.CAVEWALL :
+      (r2() < 0.42 ? TL.CAVEWALL : TL.CAVEFLOOR));
+  }
+  /* 平滑两次 */
+  for (let pass = 0; pass < 2; pass++) {
+    const copy = new Uint8Array(cave.t);
+    for (let y = 1; y < CH - 1; y++) for (let x = 1; x < CW - 1; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (copy[(y + dy) * CW + (x + dx)] === TL.CAVEWALL) n++;
+      }
+      setTile(cave, x, y, n >= 5 ? TL.CAVEWALL : TL.CAVEFLOOR);
+    }
+  }
+  /* 出生区与出口楼梯清空 */
+  for (let y = 1; y <= 4; y++) for (let x = 1; x <= 5; x++) setTile(cave, x, y, TL.CAVEFLOOR);
+  setTile(cave, 2, 3, TL.MINE);   // 出口楼梯
+  /* 矿物 */
+  let ores = 0;
+  while (ores < 16) {
+    const x = 2 + Math.floor(r2() * (CW - 4)), y = 6 + Math.floor(r2() * (CH - 7));
+    if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
+    const star = y > 20 && r2() < 0.35;
+    caveObjs.push({ x: x * T, y: y * T, type: star ? 'oreStar' : 'oreCopper', hp: 3, solid: true,
+      drop: star ? 'stardust' : 'copper' });
+    ores++;
+  }
+  /* 怪物 */
+  let mobCount = 0;
+  while (mobCount < 5 + G.day) {
+    const x = 4 + Math.floor(r2() * (CW - 8)), y = 6 + Math.floor(r2() * (CH - 8));
+    if (tileAt(cave, x, y) !== TL.CAVEFLOOR) continue;
+    if (Math.abs(x - 3) + Math.abs(y - 3) < 6) continue;
+    mobs.push({ x: x * T + 4, y: y * T + 4, type: r2() < 0.45 ? 'bat' : 'slime',
+      hp: r2() < 0.45 ? 2 : 3, dmg: r2() < 0.45 ? 1 : 2, cd: 0, hitT: 0, dir: 1, t: r2() * 100 });
+    mobCount++;
+  }
+}
+
+/* ---------------- 对象与实体 ---------------- */
+const objs = [];     // 地表对象
+const caveObjs = []; // 矿洞对象
+const mobs = [];     // 怪物
+let mobsActive = []; // 当前地图活跃怪物
+function addObj(o) { (G.mode === 'surface' ? objs : caveObjs).push(o); return o; }
+function addMob(x, y, type) {
+  mobs.push({ x, y, type, hp: type === 'slime' ? 3 : 2, dmg: type === 'slime' ? 2 : 1,
+    cd: 0, hitT: 0, dir: 1, t: rnd() * 100 });
+}
+function curObjs() { return G.mode === 'surface' ? objs : caveObjs; }
+function curMap() { return G.mode === 'surface' ? map : cave; }
+function mapW() { return G.mode === 'surface' ? MW : CW; }
+function mapH() { return G.mode === 'surface' ? MH : CH; }
+
+/* NPC */
+const NPCS = {
+  qinghe: { name: '青禾', x: 5 * T + 4, y: 12 * T - 14, spr: P_NPC.qinghe, role: '商人',
+    intro: '「新一批种子刚到，今天要看看吗？」', lines: [
+      ['想赚钱，就盯着订单种：今天的订单报酬最肥。', 'hint'],
+      ['番茄两天卖一次，萝卜周转快，星莓是慢钱。'],
+      ['我这小店，就靠你这块田养活了，哈哈。'],
+    ], heartGift: { name: '种子折扣', desc: '以后种子一律 8 折' } },
+  laotie: { name: '老铁', x: 6 * T + 4, y: 14 * T - 14, spr: P_NPC.laotie, role: '铁匠',
+    intro: '「叮叮当当……矿洞里的铜矿，拿我这来，我帮你打成铜锭。」', lines: [
+      ['矿洞夜里也黑，带盏灯……哦，先修好村里的灯再说。'],
+      ['锄头钝了别硬来，省点力气多睡会。'],
+      ['星辉矿在矿洞深处，别死在里面。'],
+    ], heartGift: { name: '赠铜锭×2', desc: '修复星灯帮大忙' } },
+  aying: { name: '阿萤', x: 10 * T + 4, y: 14 * T - 14, spr: P_NPC.aying, role: '猎户',
+    intro: '「洞里的蝙蝠越来越多了，当心背后。」', lines: [
+      ['J 键挥剑，趁怪物出招前先下手。'],
+      ['史莱姆怕被绕背……其实它们什么都不怕，直接砍。'],
+      ['打不过就跑，矿洞出口在出生点。'],
+    ], heartGift: { name: '星羽坠', desc: '体力上限 +20' } },
+};
+
+/* 归星灯 */
+const LAMP = { x: 12 * T, y: 9 * T - 8, repaired: false };
+
+/* 玩家 */
+const P = {
+  x: 20 * T, y: 9 * T, dir: 0,   // 0下 1上 2左 3右
+  walkT: 0, moving: false, atkCd: 0, hitT: 0,
+  vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T + 4 },
+};
+
+/* ---------------- 输入 ---------------- */
+const keys = {};
+addEventListener('keydown', e => {
+  if (e.repeat) { keys[e.code] = true; return; }
+  keys[e.code] = true;
+  const k = e.code;
+  if (G.pause && k !== 'Escape' && k !== 'KeyM') return;
+  if (k === 'Digit1') { G.selected = 'radSeed'; renderHotbar(); }
+  if (k === 'Digit2') { G.selected = 'tomSeed'; renderHotbar(); }
+  if (k === 'Digit3') { G.selected = 'berSeed'; renderHotbar(); }
+  if (k === 'Digit4') { G.selected = 'wood'; renderHotbar(); }
+  if (k === 'Digit5') { G.selected = 'stardust'; renderHotbar(); }
+  if (k === 'KeyB') openBuild();
+  if (k === 'KeyF') eatSelected();
+  if (k === 'KeyG') openGift();
+  if (k === 'KeyE' || k === 'Enter') interact();
+  if (k === 'KeyJ' || k === 'Space') { e.preventDefault(); attack(); }
+  if (k === 'Escape') closePanels();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+/* 触屏按钮 */
+document.querySelectorAll('#touch button').forEach(b => {
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const k = b.dataset.k;
+    if (k === 'act') interact();
+    else if (k === 'atk') attack();
+    else keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = true;
+  });
+  b.addEventListener('pointerup', () => {
+    const k = b.dataset.k;
+    if (k === 'act' || k === 'atk') return;
+    keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = false;
+  });
+});
+
+/* ---------------- 移动与碰撞 ---------------- */
+function solidAt(x, y) {
+  const m = curMap();
+  const tx = Math.floor(x / T), ty = Math.floor(y / T);
+  if (tx < 0 || ty < 0 || tx >= mapW() || ty >= mapH()) return true;
+  if (SOLID_TILE[tileAt(m, tx, ty)]) return true;
+  for (const o of curObjs()) {
+    if (!o.solid) continue;
+    if (o.type === 'tree' || o.type === 'rock') {
+      if (x >= o.x + 2 && x < o.x + 14 && y >= o.y + 6 && y < o.y + 14) return true;
+    } else if (o.type.startsWith('ore')) {
+      if (x >= o.x + 2 && x < o.x + 14 && y >= o.y + 2 && y < o.y + 14) return true;
+    } else if (o.built || o.type === 'house' || o.type === 'stall' || o.type === 'lamp') {
+      if (x >= o.x && x < o.x + (o.w || 16) && y >= o.y && y < o.y + (o.h || 16)) return true;
+    }
+  }
+  return false;
+}
+function tryMove(dx, dy) {
+  const spd = 2.1;
+  let nx = P.x + dx * spd, ny = P.y + dy * spd;
+  if (!solidAt(nx + 5, ny + 8) && !solidAt(nx + 10, ny + 8) && !solidAt(nx + 5, ny + 14)) {
+    P.x = nx;
+  }
+  if (!solidAt(P.x + 5, ny + 8) && !solidAt(P.x + 10, ny + 8) && !solidAt(P.x + 5, ny + 14)) {
+    P.y = ny;
+  }
+}
+function facingTile() {
+  const ox = P.dir === 2 ? -1 : P.dir === 3 ? 1 : 0;
+  const oy = P.dir === 0 ? 1 : P.dir === 1 ? -1 : 0;
+  return { x: Math.floor((P.x + 8) / T) + ox, y: Math.floor((P.y + 12) / T) + oy };
+}
+function objAtFacing() {
+  const f = facingTile();
+  for (const o of curObjs()) {
+    if (o.type === 'tree' || o.type === 'rock' || o.type.startsWith('ore')) {
+      const ox = Math.floor(o.x / T), oy = Math.floor((o.y + 6) / T);
+      if (ox === f.x && oy === f.y) return o;
+    } else if (o.built || o.type === 'lamp') {
+      for (let dy = 0; dy < (o.h || 1); dy++) for (let dx = 0; dx < (o.w || 1); dx++) {
+        if (Math.floor(o.x / T) + dx === f.x && Math.floor(o.y / T) + dy === f.y) return o;
+      }
+    }
+  }
+  return null;
+}
+
+/* ---------------- 体力与伤害 ---------------- */
+function spendEnergy(n) {
+  if (G.energy < n) { toast('体力不足，回床上睡一觉吧'); return false; }
+  G.energy -= n;
+  return true;
+}
+function hurtPlayer(dmg, fromX, fromY) {
+  G.hp -= dmg;
+  P.hitT = 0.3;
+  shake(3);
+  floatText(P.x, P.y - 8, '-' + dmg, '#ff6b57');
+  sfx('hurt');
+  if (G.hp <= 0) faint();
+}
+function faint() {
+  G.hp = G.maxHp;
+  toast('你晕倒了……第二天在自家床上醒来（金币 -10）');
+  G.coins = Math.max(0, G.coins - 10);
+  nextDay(true);
+}
+
+/* ---------------- 农耕 ---------------- */
+function interact() {
+  const f = facingTile();
+  const m = curMap();
+  const t = tileAt(m, f.x, f.y);
+  const o = objAtFacing();
+
+  /* 矿洞出入口 */
+  const pt = tileAt(m, Math.floor((P.x + 8) / T), Math.floor((P.y + 12) / T));
+  if (t === TL.MINE || pt === TL.MINE) { transferMap(); return; }
+  /* 归星灯 */
+  if (o && o.type === 'lamp') { tryRepairLamp(); return; }
+  /* 树/石/矿 */
+  if (o && (o.type === 'tree' || o.type === 'rock' || o.type.startsWith('ore'))) { mineObj(o); return; }
+  /* NPC */
+  for (const id in NPCS) {
+    const npc = NPCS[id];
+    if (Math.abs(npc.x + 8 - (P.x + 8)) < 20 && Math.abs(npc.y + 12 - (P.y + 12)) < 22) { talk(id); return; }
+  }
+  /* 睡觉（自家门前，面向门） */
+  const onDoor = (f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6);
+  if (onDoor) { sleep(); return; }
+
+  if (G.mode !== 'surface') { toast('这里没有可交互的东西'); return; }
+  if (t !== TL.GRASS && t !== TL.SOIL && t !== TL.SOILWET && t !== TL.PATH) return;
+
+  const crop = cropAt(f.x, f.y);
+  if (crop) {
+    if (crop.stage >= CROPS[crop.seed].stages - 1) {
+      /* 收获 */
+      if (!spendEnergy(1)) return;
+      const item = CROPS[crop.seed].item;
+      invAdd(item, crop.yield || 1);
+      removeCrop(crop);
+      floatText(f.x * T + 8, f.y * T + 4, '+' + ITEMS[item].name + '×' + (crop.yield || 1), '#8be08b');
+      particles(f.x * T + 8, f.y * T + 8, '#8be08b', 8);
+      sfx('harvest');
+    } else if (crop.watered) {
+      toast('还没成熟，明天再来看看');
+    } else if (t !== TL.SOILWET) {
+      if (!spendEnergy(1)) return;
+      setTile(m, f.x, f.y, TL.SOILWET);
+      crop.watered = true;
+      particles(f.x * T + 8, f.y * T + 10, '#5fb8ff', 6);
+      sfx('water');
+    }
+    return;
+  }
+  if (t === TL.GRASS) {
+    /* 锄地 */
+    if (!spendEnergy(2)) return;
+    setTile(m, f.x, f.y, TL.SOIL);
+    particles(f.x * T + 8, f.y * T + 10, '#a47148', 6);
+    sfx('till');
+  } else if (t === TL.SOIL || t === TL.SOILWET) {
+    /* 播种 */
+    const seed = G.selected;
+    if (!CROPS[seed]) { toast('按 1/2/3 选择种子后再播种'); return; }
+    if (!invTake(seed, 1)) { toast('这种种子用完了，去青禾那里买'); return; }
+    addObj({ x: f.x * T, y: f.y * T, type: 'crop', seed, stage: 0, watered: false, solid: false });
+    sfx('plant');
+    floatText(f.x * T + 8, f.y * T, '播种', '#cdd6e6');
+  }
+}
+
+function cropAt(tx, ty) {
+  return curObjs().find(o => o.type === 'crop' && Math.floor(o.x / T) === tx && Math.floor(o.y / T) === ty);
+}
+function removeCrop(c) {
+  const arr = curObjs();
+  const i = arr.indexOf(c);
+  if (i >= 0) arr.splice(i, 1);
+}
+
+/* ---------------- 砍树挖矿 ---------------- */
+function mineObj(o) {
+  if (!spendEnergy(1)) return;
+  o.hp -= 1;
+  o.wobble = 0.15;
+  shake(1);
+  particles(o.x + 8, o.y + 8, o.type === 'tree' ? '#5cab42' : '#9aa4b2', 4);
+  sfx('chop');
+  if (o.hp <= 0) {
+    const drops = o.type === 'tree' ? [['wood', 2 + Math.floor(rnd() * 2)]] :
+      o.type === 'rock' ? [['stone', 2]] :
+      o.type === 'oreCopper' ? [['copper', 1 + Math.floor(rnd() * 2)]] :
+      [['stardust', 1]];
+    for (const [id, n] of drops) { invAdd(id, n); floatText(o.x, o.y, '+' + ITEMS[id].name + '×' + n, '#ffd98a'); }
+    const arr = curObjs();
+    arr.splice(arr.indexOf(o), 1);
+    particles(o.x + 8, o.y + 8, '#e8b84b', 10);
+    sfx('break');
+  }
+}
+
+/* ---------------- 矿洞切换 ---------------- */
+function transferMap() {
+  if (G.mode === 'surface') {
+    G.mode = 'cave';
+    P.x = P.spawnCave.x; P.y = P.spawnCave.y;
+    toast('进入矿洞 —— 深处有星辉矿，也有怪物');
+  } else {
+    G.mode = 'surface';
+    P.x = 42 * T + 8; P.y = 8 * T + 8;
+    toast('回到地面');
+  }
+  sfx('door');
+  G.fade = 0.45;
+  rebuildActiveMobs();
+}
+function rebuildActiveMobs() {
+  mobsActive = G.mode === 'cave' ? mobs : [];
+}
+
+/* ---------------- 战斗 ---------------- */
+function attack() {
+  if (P.atkCd > 0) return;
+  P.atkCd = 0.38;
+  if (!spendEnergy(0.5)) return;
+  const ox = P.dir === 2 ? -1 : P.dir === 3 ? 1 : 0;
+  const oy = P.dir === 0 ? 1 : P.dir === 1 ? -1 : 0;
+  const cx = P.x + 8 + ox * 10, cy = P.y + 12 + oy * 10;
+  const dmg = G.tools.sword2 ? 3 : 2;
+  for (const m of mobsActive) {
+    if (Math.abs(m.x - cx) < 16 && Math.abs(m.y - cy) < 16) {
+      m.hp -= dmg;
+      m.hitT = 0.2;
+      m.x += ox * 6; m.y += oy * 6;
+      floatText(m.x, m.y - 6, '-' + dmg, '#ffffff');
+      particles(m.x, m.y, '#ffd27f', 5);
+      shake(2);
+      sfx('hit');
+      if (m.hp <= 0) killMob(m);
+      break;
+    }
+  }
+  /* 挥剑视觉 */
+  swingFx(ox, oy);
+}
+function killMob(m) {
+  const i = mobs.indexOf(m);
+  if (i >= 0) mobs.splice(i, 1);
+  mobsActive = mobsActive.filter(x => x !== m);
+  particles(m.x, m.y, '#8be08b', 10);
+  sfx('kill');
+  if (m.type === 'slime' && rnd() < 0.4) { invAdd('stone', 1); floatText(m.x, m.y, '+石头', '#9aa4b2'); }
+  if (m.type === 'bat' && rnd() < 0.25) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
+}
+let swingT = 0, swingOx = 0, swingOy = 0;
+function swingFx(ox, oy) { swingT = 0.15; swingOx = ox; swingOy = oy; }
+
+function updateMobs(dt) {
+  if (G.mode !== 'cave') return;
+  for (const m of mobsActive) {
+    m.t += dt;
+    if (m.hitT > 0) m.hitT -= dt;
+    m.cd -= dt;
+    const dx = P.x - m.x, dy = P.y - m.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 140) continue;
+    const spd = m.type === 'bat' ? 1.6 : 0.9;
+    if (dist > 13) {
+      m.x += dx / dist * spd;
+      m.y += dy / dist * spd;
+      m.dir = dx > 0 ? 1 : -1;
+    } else if (m.cd <= 0 && dist < 15) {
+      m.cd = 1.0;
+      hurtPlayer(m.dmg);
+    }
+  }
+}
+
+/* ---------------- 睡觉与日期推进 ---------------- */
+function sleep() {
+  if (G.minute < 19 * 60) toast('天还早，去干活吧（天黑后再睡）');
+  else nextDay(false);
+}
+function nextDay(fainted) {
+  G.day++;
+  G.minute = 6 * 60;
+  G.energy = G.maxEnergy;
+  G.hp = G.maxHp;
+  /* 作物成长 */
+  for (const o of objs) {
+    if (o.type === 'crop') {
+      if (o.watered && o.stage < CROPS[o.seed].stages - 1) {
+        o.stage++;
+        if (o.stage >= CROPS[o.seed].stages - 1) o.yield = 1 + Math.floor(rnd() * 2);
+      }
+      o.watered = false;
+    }
+  }
+  /* 土壤变干（在洒水器之前，避免浇湿的土立刻被烘干） */
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (tileAt(map, x, y) === TL.SOILWET) setTile(map, x, y, TL.SOIL);
+  }
+  /* 洒水器 */
+  for (const o of objs) {
+    if (o.built && o.kind === 'sprinkler') {
+      const cx = Math.floor(o.x / T), cy = Math.floor(o.y / T);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (tileAt(map, cx + dx, cy + dy) === TL.SOIL) setTile(map, cx + dx, cy + dy, TL.SOILWET);
+        const c = cropAt(cx + dx, cy + dy);
+        if (c) c.watered = true;
+      }
+    }
+  }
+  /* 价格/订单/好感重置 */
+  rollPrices();
+  rollOrder();
+  G.talked = {}; G.gifted = {};
+  genCave();
+  if (fainted) { P.x = P.spawnSurface.x; P.y = P.spawnSurface.y; G.mode = 'surface'; rebuildActiveMobs(); }
+  save();
+  toast('第 ' + G.day + ' 天 —— ' + (fainted ? '（昨天晕倒了）' : '新的一天'));
+  renderHotbar(); updateHud();
+  closePanels();
+}
+
+/* ---------------- NPC / 好感 ---------------- */
+function talk(id) {
+  const npc = NPCS[id];
+  if (G.pause) return;
+  if (!G.talked[id]) {
+    G.talked[id] = true;
+    if (G.hearts[id] < 5) G.hearts[id]++;
+    floatText(npc.x + 8, npc.y - 6, '♥ +1', '#ff6b8a');
+    sfx('talk');
+  }
+  const line = npc.lines[Math.floor(rnd() * npc.lines.length)];
+  const buttons = [
+    ['买东西', () => openShop(id)],
+    ['送礼', () => openGift(id)],
+    ['离开', closeDialog],
+  ];
+  if (id === 'qinghe' && G.order && !G.orderDone && invGet(G.order.item) >= G.order.need) {
+    buttons.unshift(['📦 交付订单', deliverOrder]);
+  }
+  showDialog(npc.name + '（' + npc.role + '）' + '　' + '♥'.repeat(G.hearts[id]) || '',
+    line[0], buttons);
+  if (G.hearts[id] >= 3 && !npc.heartGiven) {
+    npc.heartGiven = true;
+    applyHeartGift(id);
+  }
+}
+function deliverOrder() {
+  const o = G.order;
+  if (!o || G.orderDone || invGet(o.item) < o.need) { closeDialog(); return; }
+  invTake(o.item, o.need);
+  G.orderDone = true;
+  const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
+  G.coins += reward;
+  floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
+  sfx('coin');
+  showDialog('青禾', `「辛苦啦！这是 ${reward} 金币，明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
+  updateHud();
+}
+function applyHeartGift(id) {
+  if (id === 'qinghe') { toast('青禾：以后种子给你打 8 折！'); G.discount = true; }
+  if (id === 'laotie') { invAdd('ingot', 2); toast('老铁：这两块铜锭拿去修灯！'); }
+  if (id === 'aying') { G.maxEnergy = 120; G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
+  sfx('gift');
+}
+function openGift(id) {
+  const giftables = ['radish', 'tomato', 'berry'].filter(x => invGet(x) > 0);
+  if (!giftables.length) { toast('背包里没有可以送的作物'); closeDialog(); return; }
+  const target = id || nearestNpcId();
+  const npc = NPCS[target];
+  showDialog('送礼给 ' + npc.name, '选一个作物：',
+    giftables.map(it => [ITEMS[it].name + ' ×' + invGet(it), () => {
+      invTake(it, 1);
+      if (G.hearts[target] < 5) G.hearts[target]++;
+      floatText(npc.x + 8, npc.y - 6, '♥ +1', '#ff6b8a');
+      sfx('gift');
+      showDialog(npc.name, '「谢谢你！这个我很喜欢。」', [['好的', closeDialog]]);
+    }]).concat([['取消', closeDialog]]));
+}
+function nearestNpcId() {
+  let best = 'qinghe', bd = 1e9;
+  for (const id in NPCS) {
+    const n = NPCS[id];
+    const d = Math.hypot(n.x - P.x, n.y - P.y);
+    if (d < bd) { bd = d; best = id; }
+  }
+  return best;
+}
+
+/* ---------------- 商店 ---------------- */
+function openShop(id) {
+  curShopId = id;
+  const seller = NPCS[id];
+  const rows = [];
+  const seedRows = [
+    ['radSeed', '萝卜种子'],
+    ['tomSeed', '番茄种子'],
+    ['berSeed', '星莓种子'],
+  ];
+  const sellable = ['radish', 'tomato', 'berry', 'wood', 'stone', 'copper', 'stardust'];
+  let html = `<p>${seller.name}的货架（金币 <b>${G.coins}</b>）</p>`;
+  if (id === 'qinghe') {
+    for (const [it, nm] of seedRows) {
+      const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
+      html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
+        <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
+    }
+  }
+  if (id === 'laotie') {
+    html += `<div class="shoprow"><span class="nm">🔩 铜矿 → 铜锭（3:1）</span>
+      <button class="btn ghost" data-smelt="1">冶炼</button></div>`;
+    for (const k in ECO.tools) {
+      const t = ECO.tools[k];
+      const has = G.tools[k];
+      html += `<div class="shoprow"><span class="nm">🛠 ${t.name}（${t.desc}）</span>
+        <button class="btn ghost" data-tool="${k}" ${has ? 'disabled' : ''}>${has ? '已拥有' : t.cost + ' 金'}</button></div>`;
+    }
+  }
+  html += `<p style="margin-top:10px;color:var(--gold);">出售你的物品：</p>`;
+  for (const it of sellable) {
+    if (!invGet(it)) continue;
+    html += `<div class="shoprow"><span class="nm">${ITEMS[it].name} ×${invGet(it)}</span>
+      <button class="btn ghost" data-sell="${it}">卖 ${G.prices[it]} 金/个</button></div>`;
+  }
+  html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
+  showPanel('🛒 ' + seller.name + '的商店', html, onShopClick);
+}
+let curShopId = 'qinghe';
+function onShopClick(e) {
+  const el = e.target.closest('button');
+  if (!el) return;
+  if (el.dataset.close) { closePanels(); return; }
+  if (el.dataset.buy) {
+    const it = el.dataset.buy;
+    const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
+    if (G.coins < cost) { toast('金币不足'); return; }
+    G.coins -= cost; invAdd(it, 1);
+    sfx('coin');
+    openShop('qinghe');
+    return;
+  }
+  if (el.dataset.sell) {
+    const it = el.dataset.sell;
+    invTake(it, 1); G.coins += G.prices[it];
+    sfx('coin');
+    openShop(curShopId || 'qinghe');
+    return;
+  }
+  if (el.dataset.smelt) {
+    if (invTake('copper', 3)) { invAdd('ingot', 1); sfx('coin'); toast('+1 铜锭'); }
+    else toast('需要 3 个铜矿');
+    openShop('laotie');
+    return;
+  }
+  if (el.dataset.tool) {
+    const k = el.dataset.tool, t = ECO.tools[k];
+    if (G.coins < t.cost) { toast('金币不足'); return; }
+    G.coins -= t.cost; G.tools[k] = true;
+    sfx('coin');
+    openShop('laotie');
+  }
+}
+function nearestShopId() { return nearestNpcId(); }
+
+/* ---------------- 建造与通关 ---------------- */
+const BUILDS = {
+  fence:     { name: '栅栏', cost: { wood: 2 }, w: 1, h: 1, solid: true },
+  flower:    { name: '花坛', cost: { wood: 1 }, w: 1, h: 1 },
+  lamp:      { name: '灯柱', cost: { wood: 3, stardust: 1 }, w: 1, h: 1, light: true },
+  sprinkler: { name: '洒水器', cost: { ingot: 2 }, w: 1, h: 1 },
+};
+function openBuild() {
+  if (G.mode !== 'surface') { toast('只能在地面建造'); return; }
+  let html = '<p>选择要建造的东西（放在面前一格）：</p>';
+  for (const k in BUILDS) {
+    const b = BUILDS[k];
+    const costStr = Object.entries(b.cost).map(([it, n]) => ITEMS[it].name + '×' + n).join(' + ');
+    html += `<div class="shoprow"><span class="nm">${b.name}</span><span class="pr">${costStr}</span>
+      <button class="btn ghost" data-b="${k}">建造</button></div>`;
+  }
+  html += `<div class="row"><button class="btn" data-close="1">关闭</button></div>`;
+  showPanel('🔨 建造', html, e => {
+    const el = e.target.closest('button');
+    if (!el) return;
+    if (el.dataset.close) { closePanels(); return; }
+    if (el.dataset.b) { closePanels(); placeBuild(el.dataset.b); }
+  });
+}
+function placeBuild(kind) {
+  const b = BUILDS[kind];
+  const f = facingTile();
+  if (tileAt(map, f.x, f.y) !== TL.GRASS) { toast('只能建在草地上'); return; }
+  if (cropAt(f.x, f.y) || objAtFacing()) { toast('这里已经有东西了'); return; }
+  for (const [it, n] of Object.entries(b.cost)) {
+    if (!invTake(it, n)) { toast('材料不足：' + ITEMS[it].name + '×' + n); return; }
+  }
+  addObj({ x: f.x * T, y: f.y * T, type: 'built', kind, w: b.w, h: b.h, solid: b.solid, built: true });
+  sfx('build');
+  particles(f.x * T + 8, f.y * T + 8, '#e8b84b', 10);
+  toast('建好了：' + b.name);
+}
+function tryRepairLamp() {
+  if (LAMP.repaired) { toast('归星灯已经修好了'); return; }
+  const need = { wood: 12, ingot: 3, stardust: 3 };
+  const missing = Object.entries(need).filter(([it, n]) => invGet(it) < n)
+    .map(([it, n]) => ITEMS[it].name + ' ' + invGet(it) + '/' + n);
+  if (missing.length) {
+    toast('修复需要：木材 12、铜锭 3、星屑 3（缺：' + missing.join('，') + '）');
+    return;
+  }
+  for (const [it, n] of Object.entries(need)) invTake(it, n);
+  LAMP.repaired = true;
+  G.won = true;
+  sfx('win');
+  particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
+  showPanel('⭐ 归星灯修复完成！',
+    `<p>你用了 <b>${G.day}</b> 天，重新点亮了山谷的夜灯。</p>
+     <p>金币 ${G.coins} ｜ 好感总计 ${Object.values(G.hearts).reduce((a, b) => a + b, 0)}/15 ｜ 库存 ${Object.values(G.inv).reduce((a, b) => a + b, 0)} 件</p>
+     <p style="color:var(--dim);">可以继续经营下去（挑战更快通关），或刷新页面重开一局。</p>
+     <div class="row"><button class="btn" data-close="1">继续游玩</button></div>`,
+    e => { if (e.target.closest('button')) closePanels(); });
+  save();
+}
+
+/* ---------------- 吃东西 ---------------- */
+function eatSelected() {
+  const foods = ['radish', 'tomato', 'berry'].filter(x => invGet(x) > 0);
+  if (!foods.length) { toast('背包里没有吃的'); return; }
+  const it = foods[0];
+  invTake(it, 1);
+  G.energy = Math.min(G.maxEnergy, G.energy + 15);
+  floatText(P.x, P.y - 8, '+15 体力', '#5fd68b');
+  sfx('eat');
+}
+
+/* ---------------- 音频（WebAudio 合成） ---------------- */
+let AC = null, MUTED = false;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, dur, type, vol, slide) {
+  if (MUTED) return;
+  const c = ac();
+  if (!c) return;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'square';
+  o.frequency.setValueAtTime(f, c.currentTime);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), c.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.06, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+  o.connect(g); g.connect(c.destination);
+  o.start(); o.stop(c.currentTime + dur);
+}
+function sfx(name) {
+  if (MUTED) return;
+  const s = {
+    till:   () => tone(110, 0.12, 'square', 0.05, 60),
+    water:  () => { tone(500, 0.1, 'sine', 0.04, 900); tone(300, 0.14, 'sine', 0.03, 700); },
+    plant:  () => tone(320, 0.08, 'triangle', 0.05, 520),
+    harvest:() => { tone(660, 0.07, 'triangle', 0.05); setTimeout(() => tone(880, 0.09, 'triangle', 0.05), 70); },
+    chop:   () => tone(180, 0.06, 'square', 0.05, 90),
+    break:  () => { tone(140, 0.12, 'square', 0.06, 50); tone(90, 0.2, 'sawtooth', 0.05, 40); },
+    hit:    () => tone(240, 0.08, 'square', 0.07, 90),
+    kill:   () => tone(400, 0.16, 'square', 0.06, 80),
+    hurt:   () => tone(130, 0.25, 'sawtooth', 0.08, 50),
+    coin:   () => { tone(880, 0.06, 'square', 0.05); setTimeout(() => tone(1320, 0.1, 'square', 0.05), 60); },
+    talk:   () => tone(520, 0.07, 'triangle', 0.04),
+    gift:   () => { tone(600, 0.08, 'triangle', 0.05); setTimeout(() => tone(900, 0.12, 'triangle', 0.05), 80); },
+    door:   () => tone(200, 0.2, 'sine', 0.05, 400),
+    sleep:  () => { tone(440, 0.15, 'sine', 0.05); setTimeout(() => tone(330, 0.3, 'sine', 0.05), 180); },
+    eat:    () => tone(300, 0.08, 'triangle', 0.05, 200),
+    build:  () => { tone(160, 0.1, 'square', 0.06); setTimeout(() => tone(200, 0.1, 'square', 0.05), 90); },
+    win:    () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.06), i * 140)); },
+  };
+  (s[name] || (() => {}))();
+}
+
+/* ---------------- 粒子与飘字 ---------------- */
+const parts = [], floats = [];
+function particles(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * Math.PI * 2, sp = 0.4 + rnd() * 1.2;
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.5, t: 0, life: 0.4 + rnd() * 0.4, color, size: 1 + Math.floor(rnd() * 2) });
+  }
+}
+function floatText(x, y, text, color) {
+  floats.push({ x, y, text, color, t: 0, life: 1.1 });
+}
+
+/* ---------------- HUD ---------------- */
+const ICONS = {
+  radSeed: mkSpr([
+    '....bbbbbb....',
+    '...bwwwwwwb...',
+    '..bwwwwwwwwb..',
+    '..bwrrrrrrwb..',
+    '..bwrrrrrrwb..',
+    '..bwwwwwwwwb..',
+    '...bwwwwwwb...',
+    '....bbbbbb....',
+    '..g....g......',
+    '..gg...gg.....',
+    '..ggg..gg.....',
+  ], { b: '#8a5a3b', w: '#d9c9a8', r: '#c0392b', g: '#5cab42' }),
+  tomSeed: mkSpr([
+    '....rrrrrr....',
+    '...rwwwwwwr...',
+    '..rwwwwwwwwr..',
+    '..rwggggggwr..',
+    '..rwggggggwr..',
+    '..rwwwwwwwwr..',
+    '...rwwwwwwr...',
+    '....rrrrrr....',
+    '..g....g......',
+    '..gg...gg.....',
+    '..ggg..gg.....',
+  ], { r: '#c0392b', w: '#f2d9c0', g: '#5cab42' }),
+  berSeed: mkSpr([
+    '....bbbbbb....',
+    '...bwwwwwwb...',
+    '..bwwwwwwwwb..',
+    '..bwccccccwb..',
+    '..bwccccccwb..',
+    '..bwwwwwwwwb..',
+    '...bwwwwwwb...',
+    '....bbbbbb....',
+    '..g....g......',
+    '..gg...gg.....',
+    '..ggg..gg.....',
+  ], { b: '#4a5a8a', w: '#d9e2f2', c: '#5fb8ff', g: '#5cab42' }),
+  wood: mkSpr([
+    '......aaaaaa...',
+    '.....aabbbbaa..',
+    '.....abbbbaba..',
+    '......aabbaa...',
+    '.....aabbbaa...',
+    '.....abbbaba...',
+    '......aabbaa...',
+    '.....aabbbaa...',
+    '.....abbbaba...',
+    '......aabbaa...',
+  ], { a: '#8a5a3b', b: '#6b4530' }),
+  stardust: mkSpr([
+    '.......c.......',
+    '.......c.......',
+    '......cc.......',
+    '..cc..cc..cc...',
+    '...ccccc.......',
+    '....ccc........',
+    '...ccccc.......',
+    '..cc..cc..cc...',
+    '......cc.......',
+    '.......c.......',
+  ], { c: '#8fe0f0' }),
+  radish: mkSpr([
+    '.....g..g......',
+    '.....gg.gg.....',
+    '......ggg......',
+    '.....rrrrr.....',
+    '....rrrrrrr....',
+    '...rrrwwrrrr...',
+    '....rrrrrrr....',
+    '.....rrrrr.....',
+    '......rrr......',
+    '......rr.......',
+  ], { g: '#5cab42', r: '#e0564a', w: '#f2a8a0' }),
+  tomato: mkSpr([
+    '......gg.......',
+    '.....gggg......',
+    '....rrrrrr.....',
+    '...rrrrrrrr....',
+    '..rrwrrrrrrr...',
+    '...rrrrrrrr....',
+    '....rrrrrr.....',
+    '.....rrrr......',
+  ], { g: '#5cab42', r: '#e0564a', w: '#f2a8a0' }),
+  berry: mkSpr([
+    '......cc.......',
+    '.....cccc......',
+    '....cccwcc.....',
+    '....cccccc.....',
+    '.....cccc......',
+    '.....cccc......',
+    '......cc.......',
+    '......g........',
+  ], { c: '#5fb8ff', w: '#d9f2ff', g: '#5cab42' }),
+  copper: mkSpr([
+    '.....oooo......',
+    '....oowwoo.....',
+    '...ooowwoo.....',
+    '....ooowoo.....',
+    '.....ooooo.....',
+    '......ooo......',
+  ], { o: '#e8913a', w: '#ffd9a0' }),
+  ingot: mkSpr([
+    '...gggggggg....',
+    '..ggwwwwwwgg...',
+    '..gwwwwwwwwg...',
+    '..gwwwwwwwwg...',
+    '..ggwwwwwwgg...',
+    '...gggggggg....',
+  ], { g: '#c9a24a', w: '#ffe9b0' }),
+  stone: mkSpr([
+    '....ggggg......',
+    '...ggggggg.....',
+    '..gggwggggg....',
+    '..ggggggggg....',
+    '...ggggggg.....',
+    '....ggggg......',
+  ], { g: '#8a93a5', w: '#c9d2e0' }),
+};
+
+const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'wood', 'stardust'];
+function renderHotbar() {
+  const el = document.getElementById('hotbar');
+  el.innerHTML = hotbarIds.map(id => {
+    const icon = ICONS[id];
+    return `<div class="slot ${G.selected === id ? 'sel' : ''}" data-id="${id}" title="${ITEMS[id].name}">
+      ${icon ? `<img src="${icon.toDataURL()}" width="32" height="32" style="image-rendering:pixelated;">` : ''}
+      <span class="n">${invGet(id)}</span></div>`;
+  }).join('');
+  el.querySelectorAll('.slot').forEach(s => {
+    s.addEventListener('click', () => { G.selected = s.dataset.id; renderHotbar(); sfx('talk'); });
+  });
+}
+function fmtTime() {
+  const h = Math.floor(G.minute / 60), m = Math.floor(G.minute % 60);
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+function updateHud() {
+  document.getElementById('hud-day').innerHTML = '第 <b>' + G.day + '</b> 天';
+  document.getElementById('hud-time').innerHTML = (G.minute >= 19 * 60 || G.minute < 5 * 60 ? '🌙' : '☀️') + ' <b>' + fmtTime() + '</b>';
+  document.getElementById('hud-coins').textContent = G.coins;
+  document.getElementById('hud-hp').textContent = Math.max(0, Math.round(G.hp));
+  document.getElementById('hud-stam').style.width = Math.max(0, G.energy / G.maxEnergy * 100) + '%';
+  const o = G.order;
+  document.getElementById('hud-order-txt').textContent = o ?
+    (G.orderDone ? '✅ 今日订单已交付' :
+      `青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
+}
+
+/* ---------------- 对话框 / 面板 ---------------- */
+function showDialog(who, text, buttons) {
+  const d = document.getElementById('dialog');
+  d.style.display = 'block';
+  d.innerHTML = `<div class="who">${who}</div><div>${text}</div>
+    <div class="dlgbtns">${buttons.map((b, i) => `<button class="btn ${i === buttons.length - 1 ? 'ghost' : ''}" data-i="${i}">${b[0]}</button>`).join('')}</div>`;
+  d.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const act = buttons[+b.dataset.i][1];
+    if (act) act();
+  }));
+  G.pause = true;
+}
+function closeDialog() { document.getElementById('dialog').style.display = 'none'; G.pause = false; }
+function showPanel(title, html, onClick) {
+  const ovl = document.getElementById('ovl');
+  document.getElementById('panel').innerHTML = `<h2>${title}</h2>` + html;
+  ovl.classList.add('on');
+  ovl.onclick = e => { if (onClick && e.target !== ovl) onClick(e); };
+  G.pause = true;
+}
+function closePanels() {
+  document.getElementById('ovl').classList.remove('on');
+  closeDialog();
+  G.pause = false;
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.opacity = 0; }, 2200);
+}
+
+/* ---------------- 存档 ---------------- */
+function save() {
+  try {
+    localStorage.setItem('sowbyday', JSON.stringify({
+      day: G.day, minute: G.minute, energy: G.energy, hp: G.hp, coins: G.coins, inv: G.inv,
+      hearts: G.hearts, tools: G.tools, prices: G.prices, order: G.order, orderDone: G.orderDone,
+      won: G.won, discount: G.discount, lamp: LAMP.repaired,
+      npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
+      crops: objs.filter(o => o.type === 'crop').map(o => ({ x: o.x, y: o.y, seed: o.seed, stage: o.stage, watered: o.watered, yield: o.yield })),
+      built: objs.filter(o => o.built).map(o => ({ x: o.x, y: o.y, kind: o.kind })),
+      soil: Array.from(map.t).map((v, i) => (v === TL.SOIL || v === TL.SOILWET) ? i : -1).filter(i => i >= 0),
+    }));
+  } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem('sowbyday'));
+    if (!s) return false;
+    Object.assign(G, { day: s.day, minute: s.minute, energy: s.energy, hp: s.hp, coins: s.coins,
+      inv: s.inv, hearts: s.hearts, tools: s.tools, prices: s.prices, order: s.order,
+      orderDone: s.orderDone, won: s.won, discount: s.discount });
+    LAMP.repaired = s.lamp;
+    NPCS.qinghe.heartGiven = s.npcGifts.qinghe; NPCS.laotie.heartGiven = s.npcGifts.laotie; NPCS.aying.heartGiven = s.npcGifts.aying;
+    if (s.npcGifts.aying) G.maxEnergy = 120;
+    for (const c of s.crops) addObj({ x: c.x, y: c.y, type: 'crop', seed: c.seed, stage: c.stage, watered: c.watered, yield: c.yield, solid: false });
+    for (const b of s.built) {
+      const def = BUILDS[b.kind];
+      addObj({ x: b.x, y: b.y, type: 'built', kind: b.kind, w: def.w, h: def.h, solid: def.solid, built: true });
+    }
+    for (const i of s.soil) map.t[i] = TL.SOIL;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- 瓦片绘制 ---------------- */
+const tileCache = {};
+function tileCanvas(type, variant, frame) {
+  const key = type + '_' + variant + '_' + frame;
+  if (tileCache[key]) return tileCache[key];
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = T;
+  const c = cv.getContext('2d');
+  const R = mulberry32(1000 + type * 131 + variant * 17);
+  const dot = (n, col) => { for (let i = 0; i < n; i++) { c.fillStyle = col; c.fillRect(Math.floor(R() * T), Math.floor(R() * T), 1, 1); } };
+  c.fillStyle = {
+    [TL.GRASS]: '#4e9a3a', [TL.SOIL]: '#8a5a3b', [TL.SOILWET]: '#6b4530', [TL.PATH]: '#a89a78',
+    [TL.WATER]: '#3d8fd6', [TL.WALL]: '#5a6472', [TL.CAVEFLOOR]: '#3a3f4a', [TL.CAVEWALL]: '#2a2f38', [TL.MINE]: '#1a1c26',
+  }[type];
+  c.fillRect(0, 0, T, T);
+  switch (type) {
+    case TL.GRASS:
+      dot(14, '#3d7a2e'); dot(8, '#6fbd50'); dot(3, '#7fce5f');
+      break;
+    case TL.SOIL:
+      c.fillStyle = '#6b4530';
+      for (let y = 2 + variant % 2; y < T; y += 4) c.fillRect(0, y, T, 1);
+      dot(6, '#a47148');
+      break;
+    case TL.SOILWET:
+      c.fillStyle = '#54382a';
+      for (let y = 2 + variant % 2; y < T; y += 4) c.fillRect(0, y, T, 1);
+      dot(6, '#7a5236');
+      break;
+    case TL.PATH:
+      dot(10, '#c9bda0'); dot(8, '#8a7d60');
+      break;
+    case TL.WATER:
+      c.fillStyle = 'rgba(255,255,255,.25)';
+      for (let y = 1 + frame * 2; y < T; y += 6) c.fillRect(2, y, 9, 1);
+      c.fillStyle = 'rgba(20,60,120,.3)';
+      for (let y = 4 - frame * 2; y < T; y += 6) c.fillRect(4, y, 6, 1);
+      break;
+    case TL.WALL:
+      c.fillStyle = '#4e9a3a'; c.fillRect(0, 0, T, 4);
+      c.fillStyle = '#6fbd50'; c.fillRect(0, 3, T, 1);
+      c.fillStyle = '#4a5260'; c.fillRect(0, 4, T, 2);
+      dot(8, '#4a5260'); dot(4, '#6a7488');
+      break;
+    case TL.CAVEFLOOR:
+      dot(8, '#333843'); dot(4, '#454b58');
+      break;
+    case TL.CAVEWALL:
+      c.fillStyle = '#4a5160'; c.fillRect(0, 0, T, 2);
+      dot(8, '#232830'); dot(4, '#3a4250');
+      break;
+    case TL.MINE:
+      c.fillStyle = '#242836'; c.fillRect(0, 0, T, T);
+      c.fillStyle = '#8a5a3b'; c.fillRect(2, 13, 12, 1); c.fillRect(4, 9, 8, 1); c.fillRect(6, 5, 4, 1);
+      c.fillStyle = '#1a1c26'; c.fillRect(1, 1, T - 2, 2);
+      break;
+  }
+  tileCache[key] = cv;
+  return cv;
+}
+
+/* ---------------- 对象精灵 ---------------- */
+const objSprCache = {};
+function drawObjSprite(o, c) {
+  const ox = o.x, oy = o.y;
+  const wob = o.wobble ? Math.sin(o.wobble * 40) * 2 : 0;
+  if (o.type === 'tree') {
+    c.fillStyle = '#6b4530'; c.fillRect(ox + 6, oy + 12, 4, 8);
+    c.fillStyle = '#8a5a3b'; c.fillRect(ox + 6, oy + 12, 2, 8);
+    c.fillStyle = o.v ? '#3d7a2e' : '#4e9a3a';
+    c.fillRect(ox + 2, oy + 2, 12, 10); c.fillRect(ox + 4, oy, 8, 4);
+    c.fillStyle = o.v ? '#5cab42' : '#6fbd50';
+    c.fillRect(ox + 4, oy + 4, 4, 3); c.fillRect(ox + 8, oy + 6, 4, 3);
+  } else if (o.type === 'rock') {
+    c.fillStyle = '#8a93a5';
+    c.fillRect(ox + 2, oy + 6, 12, 8); c.fillRect(ox + 4, oy + 3, 8, 5);
+    c.fillStyle = '#c9d2e0'; c.fillRect(ox + 4, oy + 4, 4, 3);
+    c.fillStyle = '#5f6878'; c.fillRect(ox + 2, oy + 11, 12, 3);
+  } else if (o.type === 'oreCopper' || o.type === 'oreStar') {
+    c.fillStyle = '#5f6878';
+    c.fillRect(ox + 2, oy + 6, 12, 8); c.fillRect(ox + 4, oy + 3, 8, 5);
+    const col = o.type === 'oreCopper' ? '#e8913a' : '#5fd6e8';
+    const colL = o.type === 'oreCopper' ? '#ffd9a0' : '#d9f7ff';
+    c.fillStyle = col;
+    c.fillRect(ox + 4, oy + 5, 2, 4); c.fillRect(ox + 10, oy + 4, 2, 5); c.fillRect(ox + 7, oy + 2, 2, 3);
+    c.fillStyle = colL;
+    c.fillRect(ox + 4, oy + 5, 1, 2); c.fillRect(ox + 10, oy + 4, 1, 2);
+  } else if (o.type === 'flower') {
+    const cols = ['#ff8fbf', '#ffd27f', '#b98aff', '#8be08b'];
+    c.fillStyle = '#3d7a2e'; c.fillRect(ox + 7, oy + 9, 2, 5);
+    c.fillStyle = cols[o.v % 4];
+    c.fillRect(ox + 5, oy + 4, 6, 3); c.fillRect(ox + 6, oy + 2, 4, 4);
+    c.fillStyle = '#fff'; c.fillRect(ox + 7, oy + 4, 2, 1);
+  } else if (o.type === 'crop') {
+    drawCrop(o, c);
+  } else if (o.type === 'built') {
+    if (o.kind === 'fence') {
+      c.fillStyle = '#8a5a3b';
+      c.fillRect(ox + 1, oy + 6, 2, 10); c.fillRect(ox + 13, oy + 6, 2, 10);
+      c.fillRect(ox + 1, oy + 8, 14, 2); c.fillRect(ox + 1, oy + 12, 14, 2);
+    } else if (o.kind === 'flower') {
+      c.fillStyle = '#8a5a3b'; c.fillRect(ox + 1, oy + 2, 14, 12);
+      c.fillStyle = '#a47148'; c.fillRect(ox + 1, oy + 2, 14, 2);
+      c.fillStyle = '#ff8fbf'; c.fillRect(ox + 4, oy + 6, 3, 4); c.fillRect(ox + 9, oy + 6, 3, 4);
+      c.fillStyle = '#5cab42'; c.fillRect(ox + 4, oy + 4, 3, 3); c.fillRect(ox + 9, oy + 4, 3, 3);
+    } else if (o.kind === 'lamp') {
+      c.fillStyle = '#3d3a33'; c.fillRect(ox + 7, oy + 6, 2, 10);
+      c.fillStyle = '#c9a24a'; c.fillRect(ox + 5, oy + 2, 6, 6);
+      c.fillStyle = '#ffe9b0'; c.fillRect(ox + 6, oy + 3, 4, 2);
+    } else if (o.kind === 'sprinkler') {
+      c.fillStyle = '#5a6472'; c.fillRect(ox + 3, oy + 10, 10, 4);
+      c.fillStyle = '#c9a24a'; c.fillRect(ox + 6, oy + 6, 4, 5);
+      c.fillStyle = '#5fb8ff'; c.fillRect(ox + 5, oy + 2, 6, 4);
+    }
+  } else if (o.type === 'lamp') {
+    /* 归星灯 */
+    c.fillStyle = '#3d3a33'; c.fillRect(ox + 7, oy + 8, 2, 14);
+    c.fillStyle = '#2a2722'; c.fillRect(ox + 4, oy + 16, 8, 2);
+    if (LAMP.repaired) {
+      c.fillStyle = '#c9a24a'; c.fillRect(ox + 3, oy, 10, 8);
+      c.fillStyle = '#ffe9b0'; c.fillRect(ox + 5, oy + 2, 6, 3);
+      c.fillStyle = '#ffd98a'; c.fillRect(ox + 2, oy + 1, 12, 1); c.fillRect(ox + 2, oy + 6, 12, 1);
+    } else {
+      c.fillStyle = '#5a6472'; c.fillRect(ox + 3, oy, 10, 8);
+      c.fillStyle = '#4a5260'; c.fillRect(ox + 5, oy + 2, 6, 3);
+      c.fillStyle = '#2a2f38'; c.fillRect(ox + 5, oy + 3, 2, 3); c.fillRect(ox + 8, oy + 2, 3, 2);
+    }
+  }
+  if (wob) { /* 轻微晃动已由调用方偏移处理 */ }
+}
+
+function drawCrop(o, c) {
+  const x = o.x, y = o.y;
+  const s = o.stage, def = CROPS[o.seed], max = def.stages - 1;
+  const ripe = s >= max;
+  if (o.seed === 'radSeed') {
+    c.fillStyle = '#5cab42';
+    c.fillRect(x + 5, y + 10, 6, 2); c.fillRect(x + 4, y + 8, 2, 4); c.fillRect(x + 10, y + 8, 2, 4);
+    c.fillStyle = '#7fce5f';
+    c.fillRect(x + 5, y + 6, 6, 3);
+    if (s >= 1) {
+      c.fillStyle = ripe ? '#e0564a' : '#c98a70';
+      c.fillRect(x + 4, y + 11, 8, 4);
+      c.fillStyle = ripe ? '#f2a8a0' : '#e0b090';
+      c.fillRect(x + 5, y + 12, 3, 2);
+    }
+  } else if (o.seed === 'tomSeed') {
+    c.fillStyle = '#4e9a3a';
+    c.fillRect(x + 3, y + 9, 10, 6);
+    c.fillStyle = '#5cab42';
+    c.fillRect(x + 2, y + 6, 12, 4);
+    c.fillRect(x + 4, y + 4, 8, 3);
+    if (s >= 2) {
+      c.fillStyle = ripe ? '#e0564a' : '#c98a70';
+      c.fillRect(x + 3, y + 5, 3, 3); c.fillRect(x + 10, y + 6, 3, 3);
+      if (ripe) c.fillRect(x + 6, y + 8, 3, 3);
+    }
+  } else {
+    c.fillStyle = '#3f6b52';
+    c.fillRect(x + 4, y + 9, 8, 6);
+    c.fillStyle = '#4e8a68';
+    c.fillRect(x + 3, y + 6, 10, 4); c.fillRect(x + 5, y + 4, 6, 3);
+    if (s >= 3) {
+      c.fillStyle = ripe ? '#5fb8ff' : '#7fa8c0';
+      c.fillRect(x + 3, y + 5, 3, 3); c.fillRect(x + 10, y + 6, 3, 3);
+      if (ripe) { c.fillRect(x + 6, y + 8, 3, 3); c.fillStyle = '#d9f2ff'; c.fillRect(x + 3, y + 5, 1, 1); }
+    }
+  }
+}
+
+/* ---------------- 渲染 ---------------- */
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let camX = 0, camY = 0, shakeT = 0, shakeX = 0, shakeY = 0, waterT = 0;
+function shake(n) { shakeT = Math.max(shakeT, n * 0.05); }
+
+const HOMES = [
+  { x: 4, y: 9, w: 3, h: 3, shop: true },
+  { x: 5, y: 13, w: 3, h: 3 },
+  { x: 9, y: 13, w: 3, h: 3 },
+  { x: 18, y: 4, w: 3, h: 3, player: true },
+];
+
+function darkness() {
+  if (G.mode === 'cave') return 0.8;
+  const m = G.minute;
+  if (m >= 19 * 60 || m < 5 * 60) return 0.78;
+  if (m >= 17 * 60) return 0.78 * (m - 17 * 60) / 120;
+  if (m >= 5 * 60 && m < 6 * 60) return 0.78 * (1 - (m - 5 * 60) / 60);
+  return 0;
+}
+
+function render() {
+  ctx.save();
+  ctx.clearRect(0, 0, VW, VH);
+  ctx.imageSmoothingEnabled = false;
+  if (shakeT > 0) {
+    shakeX = (rnd() - 0.5) * 4 * shakeT * 20;
+    shakeY = (rnd() - 0.5) * 4 * shakeT * 20;
+  } else { shakeX = shakeY = 0; }
+  ctx.translate(-Math.round(camX) + shakeX, -Math.round(camY) + shakeY);
+
+  const m = curMap();
+  const w = mapW(), h = mapH();
+  const x0 = Math.max(0, Math.floor(camX / T)), x1 = Math.min(w - 1, Math.ceil((camX + VW) / T));
+  const y0 = Math.max(0, Math.floor(camY / T)), y1 = Math.min(h - 1, Math.ceil((camY + VH) / T));
+  const frame = Math.floor(waterT * 2) % 2;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const t = tileAt(m, x, y);
+      ctx.drawImage(tileCanvas(t, (x * 7 + y * 13) % 3, frame), x * T, y * T);
+    }
+  }
+
+  /* 房屋屋顶 */
+  for (const hm of HOMES) {
+    const rx = hm.x * T, ry = hm.y * T;
+    ctx.fillStyle = hm.shop ? '#8a5a3b' : '#7a4a2a';
+    ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 7);
+    ctx.fillStyle = hm.shop ? '#a47148' : '#96582f';
+    ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 2);
+    if (hm.shop) {
+      ctx.fillStyle = '#ffd27f';
+      ctx.fillRect(rx + 20, ry - 8, 12, 8);
+      ctx.fillStyle = '#8a5a3b'; ctx.fillRect(rx + 22, ry - 6, 8, 4);
+    }
+    ctx.fillStyle = '#5a3a22';
+    ctx.fillRect(rx + 20, ry + T, 8, 2);   // 门
+  }
+
+  /* 对象按 y 排序绘制 */
+  const ents = [];
+  for (const o of curObjs()) {
+    if (o.x < camX - 32 || o.x > camX + VW + 32 || o.y < camY - 40 || o.y > camY + VH) continue;
+    ents.push({ y: o.y + (o.type === 'tree' ? 20 : 12), draw: () => {
+      const wob = o.wobble ? Math.sin(o.wobble * 40) * 2 : 0;
+      ctx.save(); ctx.translate(wob, 0); drawObjSprite(o, ctx); ctx.restore();
+    } });
+  }
+  for (const id in NPCS) {
+    const n = NPCS[id];
+    if (G.mode !== 'surface') continue;
+    ents.push({ y: n.y + 12, draw: () => drawChar(n.spr, n.x, n.y, 0, (G.day + id.length) % 2, false) });
+  }
+  for (const mb of mobsActive) {
+    ents.push({ y: mb.y + 10, draw: () => {
+      if (mb.type === 'slime') {
+        const spr = (Math.floor(mb.t * 3) % 2 === 0) ? P_SLIME1 : P_SLIME2;
+        ctx.drawImage(spr, Math.round(mb.x - 8), Math.round(mb.y - 8 + Math.sin(mb.t * 4) * 1.5));
+      } else {
+        const spr = (Math.floor(mb.t * 6) % 2 === 0) ? P_BAT1 : P_BAT2;
+        ctx.save();
+        if (mb.dir < 0) { ctx.translate(Math.round(mb.x) + 7, Math.round(mb.y - 8 + Math.sin(mb.t * 5) * 2)); ctx.scale(-1, 1); }
+        else ctx.translate(Math.round(mb.x - 7), Math.round(mb.y - 8 + Math.sin(mb.t * 5) * 2));
+        ctx.drawImage(spr, 0, 0);
+        ctx.restore();
+      }
+      if (mb.hitT > 0) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(Math.round(mb.x - 7), Math.round(mb.y - 10), 14, 12); }
+    } });
+  }
+  ents.push({ y: P.y + 12, draw: () => {
+    if (P.hitT > 0 && Math.floor(performance.now() / 80) % 2 === 0) return;
+    drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving);
+    if (swingT > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const cx = P.x + 8, cy = P.y + 10;
+      const a = P.dir === 0 ? Math.PI / 2 : P.dir === 1 ? -Math.PI / 2 : P.dir === 2 ? Math.PI : 0;
+      ctx.arc(cx, cy, 13, a - 0.9, a + 0.9);
+      ctx.stroke();
+    }
+  } });
+  ents.sort((a, b) => a.y - b.y);
+  for (const e of ents) e.draw();
+
+  /* 粒子与飘字 */
+  for (const p of parts) {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  for (const f of floats) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / f.life);
+    ctx.fillStyle = f.color;
+    ctx.font = 'bold 10px monospace';
+    ctx.fillText(f.text, Math.round(f.x - ctx.measureText(f.text).width / 2), Math.round(f.y - f.t * 18));
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  /* 光照 */
+  const dark = darkness();
+  if (dark > 0.01) {
+    lightCv.width = VW; lightCv.height = VH;
+    const lc = lightCv.getContext('2d');
+    lc.globalCompositeOperation = 'source-over';
+    lc.clearRect(0, 0, VW, VH);
+    lc.fillStyle = 'rgba(6,8,26,' + dark + ')';
+    lc.fillRect(0, 0, VW, VH);
+    lc.globalCompositeOperation = 'destination-out';
+    const lights = [];
+    lights.push([P.x + 8 - camX, P.y + 10 - camY, G.mode === 'cave' ? 70 : 85]);
+    if (G.mode === 'surface') {
+      for (const o of objs) if (o.built && o.kind === 'lamp') lights.push([o.x + 8 - camX, o.y + 8 - camY, 90]);
+      if (LAMP.repaired) lights.push([LAMP.x + 8 - camX, LAMP.y + 8 - camY, 130]);
+    }
+    for (const [lx, ly, r] of lights) {
+      const g = lc.createRadialGradient(lx, ly, r * 0.15, lx, ly, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      lc.fillStyle = g;
+      lc.beginPath(); lc.arc(lx, ly, r, 0, Math.PI * 2); lc.fill();
+    }
+    ctx.drawImage(lightCv, 0, 0);
+  }
+  /* 夜空星光 */
+  if (dark > 0.3) {
+    for (let i = 0; i < 26; i++) {
+      const sx = (i * 97 + 31) % VW, sy = (i * 53 + 17) % (VH - 40);
+      const tw = 0.25 + 0.55 * Math.abs(Math.sin(waterT * 1.4 + i * 1.7));
+      ctx.fillStyle = 'rgba(220,230,255,' + tw.toFixed(2) + ')';
+      ctx.fillRect(sx, sy, 1, 1);
+      if (i % 5 === 0) ctx.fillRect(sx + 1, sy - 1, 1, 1);
+    }
+  }
+  /* 转场渐隐 */
+  if (G.fade > 0) {
+    ctx.fillStyle = 'rgba(5,8,16,' + Math.min(1, G.fade * 2.5).toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
+}
+const lightCv = document.createElement('canvas');
+
+function drawChar(spr, x, y, dir, walkT, moving) {
+  let img;
+  if (dir === 0) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.down1 : spr.down2;
+  else if (dir === 1) img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.up1 : spr.up2;
+  else img = (Math.floor(walkT * 8) % 2 === 0 || !moving) ? spr.down1 : spr.down2;
+  ctx.save();
+  if (dir === 2) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(img, -8, 0); }
+  else if (dir === 3) { ctx.translate(Math.round(x) + 8, Math.round(y)); ctx.drawImage(img, 0, 0); }
+  else ctx.drawImage(img, Math.round(x), Math.round(y));
+  ctx.restore();
+}
+
+/* ---------------- 主循环 ---------------- */
+let lastT = performance.now();
+function update(dt) {
+  /* 时间 */
+  G.minute += dt * G.timeSpeed;
+  if (G.minute >= 26 * 60) { faint(); return; }
+  /* 移动 */
+  let dx = 0, dy = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+  P.moving = dx !== 0 || dy !== 0;
+  if (P.moving) {
+    const l = Math.hypot(dx, dy);
+    tryMove(dx / l, dy / l);
+    if (Math.abs(dx) > Math.abs(dy)) P.dir = dx > 0 ? 3 : 2;
+    else if (dy !== 0) P.dir = dy > 0 ? 0 : 1;
+    P.walkT += dt;
+  }
+  /* 交互距离提示 */
+  updateHint();
+  P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
+  if (swingT > 0) swingT -= dt;
+  if (shakeT > 0) shakeT -= dt;
+  if (G.fade > 0) G.fade -= dt;
+  waterT += dt;
+  for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
+  updateMobs(dt);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.t += dt; p.x += p.vx; p.y += p.vy; p.vy += 0.02;
+    if (p.t > p.life) parts.splice(i, 1);
+  }
+  for (let i = floats.length - 1; i >= 0; i--) {
+    const f = floats[i];
+    f.t += dt;
+    if (f.t > f.life) floats.splice(i, 1);
+  }
+  /* 相机 */
+  const tx = P.x + 8 - VW / 2, ty = P.y + 10 - VH / 2;
+  const maxX = mapW() * T - VW, maxY = mapH() * T - VH;
+  camX += (Math.max(0, Math.min(maxX, tx)) - camX) * 0.12;
+  camY += (Math.max(0, Math.min(maxY, ty)) - camY) * 0.12;
+  updateHud();
+}
+
+let hintEl, hintTxt = '';
+function updateHint() {
+  const f = facingTile();
+  const m = curMap();
+  const t = tileAt(m, f.x, f.y);
+  let txt = '';
+  if (t === TL.MINE) txt = 'E：' + (G.mode === 'surface' ? '进入矿洞' : '回到地面');
+  else if (t === TL.GRASS) txt = 'E：锄地 ｜ 选中种子可播种';
+  else if (t === TL.SOIL || t === TL.SOILWET) txt = 'E：播种 / 浇水';
+  else {
+    const o = objAtFacing();
+    if (o && o.type === 'lamp') txt = LAMP.repaired ? '归星灯已点亮' : 'E：修复归星灯（木12 铜锭3 星屑3）';
+    else if (o && (o.type === 'tree' || o.type === 'rock' || o.type.startsWith('ore'))) txt = 'E：采集';
+    else if (o && o.type === 'crop') {
+      const c = o;
+      txt = c.stage >= CROPS[c.seed].stages - 1 ? 'E：收获' : (c.watered ? '生长中……' : 'E：浇水');
+    } else {
+      for (const id in NPCS) {
+        const n = NPCS[id];
+        if (Math.abs(n.x + 8 - (P.x + 8)) < 20 && Math.abs(n.y + 12 - (P.y + 12)) < 22) { txt = 'E：和 ' + n.name + ' 说话'; break; }
+      }
+      if (!txt && ((f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6))) txt = 'E：睡觉（下一天）';
+    }
+  }
+  if (txt !== hintTxt) {
+    hintTxt = txt;
+    document.getElementById('hint').textContent = txt || 'WASD 移动 · E 互动 · J 攻击 · B 建造 · F 吃东西 · G 送礼';
+  }
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  if (!G.pause) update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- 初始化与钩子 ---------------- */
+function init() {
+  genSurface();
+  rollPrices();
+  rollOrder();
+  genCave();
+  addObj({ x: LAMP.x, y: LAMP.y, type: 'lamp', solid: false });
+  rebuildActiveMobs();
+  const loaded = load();
+  renderHotbar();
+  updateHud();
+  /* 钩子 */
+  const vh = location.hash.split('&')[0];
+  if (vh === '#v=night') { G.minute = 22 * 60; P.x = 12 * T; P.y = 10 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
+  if (vh === '#v=cave') { G.mode = 'cave'; P.x = 3 * T + 4; P.y = 3 * T + 4; rebuildActiveMobs(); }
+  if (vh === '#v=day') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
+  if (vh === '#selftest') runSelfTest();
+  if (!loaded && vh !== '#selftest' && !vh.startsWith('#v=')) {
+    showPanel('🌙 欢迎来到山谷', `
+      <p>你是新来的守灯人。村里的<b>归星灯</b>熄了，山谷的夜晚越来越长。</p>
+      <p><b style="color:var(--gold);">目标</b>：修复归星灯 —— 木材×12、铜锭×3、星屑×3。</p>
+      <p>白天种田卖钱、帮村民跑订单；夜里进矿洞挖铜矿和星屑，顺便砍几只怪物。</p>
+      <p style="color:var(--dim);">WASD 移动 · E 互动 · J 攻击 · 1-5 选种子 · B 建造 · F 吃 · G 送礼 · 深夜 2 点前回家睡觉</p>
+      <div class="row"><button class="btn" data-close="1">开始新的一天</button></div>`,
+      e => { if (e.target.closest('button')) closePanels(); });
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- 自检 ---------------- */
+function runSelfTest() {
+  let m = '';
+  try {
+    m += 'SPR=' + Object.keys(spriteCache).length;
+    /* 农耕闭环 */
+    setTile(map, 10, 20, TL.SOIL);
+    addObj({ x: 10 * T, y: 20 * T, type: 'crop', seed: 'radSeed', stage: 0, watered: false, solid: false });
+    const c0 = cropAt(10, 20);
+    c0.watered = true;
+    nextDay(false);
+    cropAt(10, 20).watered = true;
+    nextDay(false);
+    const c1 = cropAt(10, 20);
+    m += ' CROP=' + (c1 && c1.stage >= CROPS.radSeed.stages - 1 ? 'RIPE' : 'FAIL(' + (c1 ? c1.stage : 'x') + ')');
+    invAdd('radish', 0);
+    const before = invGet('radish');
+    c1.stage = CROPS.radSeed.stages - 1;
+    removeCrop(c1); invAdd('radish', 1);
+    m += ' HARVEST=' + (invGet('radish') === before + 1 ? 'OK' : 'FAIL');
+    /* 挖矿与战斗 */
+    G.mode = 'cave';
+    rebuildActiveMobs();
+    const mb0 = mobsActive.length;
+    m += ' MOBS=' + (mb0 > 0 ? 'OK(' + mb0 + ')' : 'FAIL');
+    if (mobsActive[0]) {
+      const mm = mobsActive[0];
+      mm.x = P.x + 10; mm.y = P.y + 8; P.dir = 3;
+      const hp0 = mm.hp;
+      attack(); attack();
+      m += ' ATK=' + (mm.hp < hp0 ? 'OK' : 'FAIL');
+    }
+    /* 商店面板 */
+    openShop('qinghe');
+    m += ' SHOP=' + (document.getElementById('ovl').classList.contains('on') ? 'OK' : 'FAIL');
+    closePanels();
+    /* 订单 */
+    G.order = { item: 'radish', need: 2, have: 0 };
+    invAdd('radish', 2);
+    deliverOrder();
+    m += ' ORDER=' + (G.orderDone ? 'OK' : 'FAIL');
+    closeDialog();
+    /* 存档回环 */
+    save();
+    const coins0 = G.coins;
+    G.coins = 999;
+    load();
+    m += ' SAVE=' + (G.coins === coins0 ? 'OK' : 'FAIL');
+    /* 通关 */
+    invAdd('wood', 12); invAdd('ingot', 3); invAdd('stardust', 3);
+    tryRepairLamp();
+    m += ' WIN=' + (G.won ? 'OK' : 'FAIL');
+    /* 睡觉门判定 */
+    G.minute = 20 * 60;
+    const day0 = G.day;
+    P.x = 19 * T; P.y = 6 * T + 8; P.dir = 1;
+    G.mode = 'surface';
+    interact();
+    m += ' SLEEP=' + (G.day === day0 + 1 ? 'OK' : 'FAIL');
+    /* 长跑浸泡：连续推进 25 个游戏日 */
+    const day1 = G.day;
+    try {
+      for (let i = 0; i < 25; i++) nextDay(false);
+      m += ' SOAK=' + (G.day === day1 + 25 ? 'OK' : 'FAIL');
+    } catch (err) {
+      m += ' SOAK=EXC(' + err.message + ')';
+    }
+    /* 渲染非空 */
+    render();
+    const d = ctx.getImageData(0, 0, VW, VH).data;
+    let lit = 0;
+    for (let i = 0; i < d.length; i += 40) if (d[i] + d[i + 1] + d[i + 2] > 30) lit++;
+    m += ' RENDER=' + (lit > 100 ? 'OK' : 'FAIL');
+  } catch (err) {
+    m += ' EXC=' + (err && err.message);
+  }
+  const div = document.createElement('div');
+  div.id = 'selftest';
+  div.textContent = m;
+  document.body.appendChild(div);
+}
+
+addEventListener('keydown', e => { if (e.code === 'KeyM') { MUTED = !MUTED; toast(MUTED ? '已静音' : '已开启声音'); } });
+try {
+  init();
+} catch (err) {
+  const d = document.createElement('div');
+  d.id = 'jserr';
+  d.textContent = 'INIT-EXC: ' + (err && err.message);
+  document.body.appendChild(d);
+}
+
+</script>
+</body>
+</html>
