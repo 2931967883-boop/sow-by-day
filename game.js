@@ -702,7 +702,7 @@ function spendEnergy(n) {
 function hurtPlayer(dmg, fromX, fromY) {
   if (P.invuln > 0) return;            // 无敌帧：受伤后 0.8s 内不再受击
   G.hp -= dmg;
-  P.hitT = 0.3;
+  P.hitT = 0.8;                        // 无敌帧期间全程闪烁
   P.invuln = 0.8;
   G.hurtFlash = 0.3;
   shake(3);
@@ -819,7 +819,9 @@ function attemptFishing() {
   if (!spendEnergy(1)) { f.active = false; return; }
   f.active = false;
   if (Math.abs(f.pos - 0.5) <= 0.16) {
-    const rare = rnd() < 0.1;
+    /* 银鱼需要精准停在中心（|偏差|≤0.05 时 35% 概率） */
+    const nearCenter = Math.abs(f.pos - 0.5) <= 0.05;
+    const rare = nearCenter ? rnd() < 0.35 : false;
     invAdd(rare ? 'silver' : 'fish', 1);
     unlock('fisher');
     G.fishCount = (G.fishCount || 0) + 1;
@@ -1081,7 +1083,12 @@ function talk(id) {
     floatText(npc.x + 8, npc.y - 6, '♥ +1', '#ff6b8a');
     sfx('talk');
   }
-  const line = npc.lines[Math.floor(rnd() * npc.lines.length)];
+  let line = npc.lines[Math.floor(rnd() * npc.lines.length)];
+  /* 情境对话：集市日 / 季节 */
+  if (G.festival && id === 'qinghe') line = ['🎪 集市日！今天收购价 ×1.5，有多少卖多少！'];
+  else if ((G.season || 0) === 3) line = [['❄️ 这雪一下，就想起往年修灯的日子。', '❄️ 天冷，砍点木头回去生火吧。', '❄️ 雪天路滑，下矿当心。'][Math.floor(rnd() * 3)]];
+  else if ((G.season || 0) === 2) line = [['🍂 落叶扫不干净，随它去吧。', '🍂 秋天收成好，卖个好价钱。'][Math.floor(rnd() * 2)]];
+  else if ((G.season || 0) === 1) line = [['☀️ 夏天天热，鱼都往深水躲。', '☀️ 大热天干活悠着点。'][Math.floor(rnd() * 2)]];
   const buttons = [
     ['买东西', () => openShop(id)],
     ['送礼', () => openGift(id)],
