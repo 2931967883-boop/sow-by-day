@@ -252,6 +252,16 @@ const P_CAN = mkSpr([
   '.....cc.......',
   '.....c........',
 ], { c: '#5fb8ff' });
+const P_CAN_BIG = mkSpr([
+  '.....cc.......',
+  '....cccc......',
+  '....cccc......',
+  '...cccccc.....',
+  '...cccccc.....',
+  '....cccc......',
+  '.....cc.......',
+  '.....c........',
+], { c: '#e8913a' });
 const P_SWORD = mkSpr([
   '.........mm...',
   '........mm....',
@@ -1060,8 +1070,8 @@ function sleep() {
   if (G.minute < 19 * 60) toast('天还早，去干活吧（天黑后再睡）');
   else {
     sfx('sleep');
-    if (G.guide === 4) { G.guide = 5; }
-    nextDay(false);
+    G.sleepT = 0.6;
+    G.fade = 0.3;
   }
 }
 function guideToast() {
@@ -2087,6 +2097,15 @@ function drawObjSprite(o, c) {
     c.fillRect(ox + 4, oy + 5, 2, 4); c.fillRect(ox + 10, oy + 4, 2, 5); c.fillRect(ox + 7, oy + 2, 2, 3);
     c.fillStyle = colL;
     c.fillRect(ox + 4, oy + 5, 1, 2); c.fillRect(ox + 10, oy + 4, 1, 2);
+    /* 挖掘裂纹阶段 */
+    if (o.hp <= 2) {
+      c.fillStyle = '#2a2f38';
+      c.fillRect(ox + 5, oy + 5, 1, 4); c.fillRect(ox + 9, oy + 8, 1, 3);
+    }
+    if (o.hp <= 1) {
+      c.fillStyle = '#2a2f38';
+      c.fillRect(ox + 7, oy + 3, 1, 5); c.fillRect(ox + 12, oy + 6, 1, 4);
+    }
   } else if (o.type === 'flower') {
     const cols = ['#ff8fbf', '#ffd27f', '#b98aff', '#8be08b'];
     c.fillStyle = '#3d7a2e'; c.fillRect(ox + 7, oy + 9, 2, 5);
@@ -2401,7 +2420,7 @@ function render() {
       if (G.actType === 'pick') {
         /* 弯腰动作已在角色渲染中处理 */
       }
-      const spr = G.actType === 'hoe' ? P_HOE : G.actType === 'can' ? P_CAN : null;
+      const spr = G.actType === 'hoe' ? P_HOE : G.actType === 'can' ? (G.tools.canBig ? P_CAN_BIG : P_CAN) : null;
       if (spr) {
         ctx.globalAlpha = Math.min(1, G.actT / 0.1);
         const ty = P.y - 14 - Math.sin(p * Math.PI) * 10;
@@ -2700,6 +2719,14 @@ function update(dt) {
   if (G.harvestT > 0) { G.harvestT -= dt; if (G.harvestT <= 0) G.harvestStreak = 0; }
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
+  if (G.sleepT > 0) {
+    G.sleepT -= dt;
+    if (G.sleepT <= 0) {
+      if (G.guide === 4) G.guide = 5;
+      nextDay(false);
+    }
+    return;
+  }
   if (G.hurtFlash > 0) G.hurtFlash -= dt;
   if (G.flashT > 0) G.flashT -= dt;
   if (G.thunderT > 0) {
@@ -2877,6 +2904,7 @@ function runSelfTest() {
     P.x = 19 * T; P.y = 6 * T + 8; P.dir = 1;
     G.mode = 'surface';
     interact();
+    if (G.sleepT > 0) { G.sleepT = 0; nextDay(false); }   // 完成睡眠过渡
     m += ' SLEEP=' + (G.day === day0 + 1 ? 'OK' : 'FAIL');
     /* 深层矿洞：下到 L2 再返回 */
     try {
@@ -3003,6 +3031,7 @@ function runSelfTest() {
       G.minute = 20 * 60;
       P.x = 19 * T; P.y = 6 * T + 8; P.dir = 1;
       interact();
+      if (G.sleepT > 0) { G.sleepT = 0; nextDay(false); }   // 完成睡眠过渡
       m += ' WT=' + (G.day === 2 && copper0 > 0 && backSurface ? 'OK' : 'FAIL(' + G.day + ',' + copper0 + ',' + G.mode + ',' + invGet('wood') + ')');
     } catch (err) {
       m += ' WT=EXC(' + err.message + ')';
