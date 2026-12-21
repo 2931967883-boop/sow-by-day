@@ -1057,7 +1057,10 @@ function killMob(m) {
   const i = mobs.indexOf(m);
   if (i >= 0) mobs.splice(i, 1);
   mobsActive = mobsActive.filter(x => x !== m);
-  particles(m.x, m.y, '#8be08b', 10);
+  const deathCol = m.type === 'slime' ? '#5fd68b' : m.type === 'bat' ? '#8a5fc0' :
+    m.type === 'spider' ? '#5a4a70' : '#8a5f42';
+  const deathN = m.type === 'brute' ? 22 : m.type === 'slime' ? 12 : 9;
+  particles(m.x, m.y, deathCol, deathN);
   sfx('kill');
   unlock('first_kill');
   if (m.type === 'slime' && rnd() < 0.4) { invAdd('stone', 1); floatText(m.x, m.y, '+石头', '#9aa4b2'); }
@@ -1421,7 +1424,7 @@ function openHelp() {
     <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
     <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
     <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
-    <p style="margin-top:10px;color:var(--gold);">成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
+    <p style="margin-top:10px;color:var(--gold);border-top:2px solid #33405f;padding-top:8px;">🏆 成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
     ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button>
     <button class="btn ghost" data-reset="1">🗑 重开新局（清空存档）</button></div>`,
@@ -1501,7 +1504,7 @@ function tryRepairLamp() {
     `<p>你用了 <b>${G.day}</b> 天，重新点亮了山谷的夜灯。</p>
      <p>金币 ${G.coins} ｜ 好感总计 ${Object.values(G.hearts).reduce((a, b) => a + b, 0)}/15 ｜ 库存 ${Object.values(G.inv).reduce((a, b) => a + b, 0)} 件</p>
      <p style="color:var(--dim);">成就 ${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length} 已解锁</p>
-     <p style="color:var(--dim);">可以继续经营下去（挑战更快通关），或刷新页面重开一局。</p>
+     <p style="color:var(--dim);">可以继续经营：升级归星灯（星火→星辉→永恒，永久增强），或挑战更快通关。</p>
      <div class="row"><button class="btn" data-close="1">继续游玩</button></div>`,
     e => { if (e.target.closest('button')) closePanels(); });
   save();
