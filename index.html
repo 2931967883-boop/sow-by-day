@@ -1534,14 +1534,15 @@ function load() {
       ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0,
       dayStats: s.dayStats || { harvested: 0, earned: 0 } });
     LAMP.repaired = s.lamp;
-    NPCS.qinghe.heartGiven = s.npcGifts.qinghe; NPCS.laotie.heartGiven = s.npcGifts.laotie; NPCS.aying.heartGiven = s.npcGifts.aying;
-    if (s.npcGifts.aying) G.maxEnergy = 120;
-    for (const c of s.crops) addObj({ x: c.x, y: c.y, type: 'crop', seed: c.seed, stage: c.stage, watered: c.watered, yield: c.yield, solid: false });
-    for (const b of s.built) {
+    const gifts = s.npcGifts || {};
+    NPCS.qinghe.heartGiven = !!gifts.qinghe; NPCS.laotie.heartGiven = !!gifts.laotie; NPCS.aying.heartGiven = !!gifts.aying;
+    if (gifts.aying) G.maxEnergy = 120;
+    for (const c of s.crops || []) addObj({ x: c.x, y: c.y, type: 'crop', seed: c.seed, stage: c.stage, watered: c.watered, yield: c.yield, solid: false });
+    for (const b of s.built || []) {
       const def = BUILDS[b.kind];
       addObj({ x: b.x, y: b.y, type: 'built', kind: b.kind, w: def.w, h: def.h, solid: def.solid, built: true });
     }
-    for (const i of s.soil) map.t[i] = TL.SOIL;
+    for (const i of s.soil || []) map.t[i] = TL.SOIL;
     return true;
   } catch (e) { return false; }
 }
