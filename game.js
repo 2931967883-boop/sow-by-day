@@ -382,6 +382,15 @@ function unlock(id) {
   G.ach[id] = true;
   toast('🏆 成就解锁：' + ACH[id].name);
   sfx('gift');
+  const b = document.getElementById('ach-banner');
+  if (b) {
+    b.style.display = 'block';
+    b.style.animation = 'none';
+    b.querySelector('b').textContent = '🏆 成就解锁 · ' + ACH[id].name;
+    b.querySelector('span').textContent = ACH[id].desc;
+    void b.offsetWidth;
+    b.style.animation = 'achslide 3s ease forwards';
+  }
   save();
 }
 
@@ -2279,6 +2288,55 @@ function render() {
   ctx.save();
   ctx.clearRect(0, 0, VW, VH);
   ctx.imageSmoothingEnabled = false;
+  /* 远山视差背景（屏幕空间） */
+  if (G.mode === 'surface') {
+    const off = (camX * 0.3) % 220;
+    const night = darkness() > 0.35;
+    const col = night ? '#131a2a' : ((G.season || 0) === 3 ? '#7a8598' : ((G.season || 0) === 2 ? '#7a6a4a' : '#4a6a3a'));
+    const colL = night ? '#1a2340' : ((G.season || 0) === 3 ? '#8a95a8' : ((G.season || 0) === 2 ? '#8a7a55' : '#5a7a4a'));
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(-40, VH * 0.55);
+    for (let i = 0; i < 7; i++) {
+      const bx = i * 160 - off - 160;
+      const bh = 26 + ((i * 53) % 34);
+      ctx.lineTo(bx + 80, VH * 0.55 - bh);
+      ctx.lineTo(bx + 160, VH * 0.55);
+    }
+    ctx.lineTo(VW + 40, VH * 0.55);
+    ctx.lineTo(VW + 40, 0);
+    ctx.lineTo(-40, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = colL;
+    ctx.beginPath();
+    ctx.moveTo(-40, VH * 0.55);
+    for (let i = 0; i < 7; i++) {
+      const bx = i * 160 - off - 80;
+      const bh = 14 + ((i * 41) % 20);
+      ctx.lineTo(bx + 80, VH * 0.55 - bh);
+      ctx.lineTo(bx + 160, VH * 0.55);
+    }
+    ctx.lineTo(VW + 40, VH * 0.55);
+    ctx.lineTo(VW + 40, 0);
+    ctx.lineTo(-40, 0);
+    ctx.closePath();
+    ctx.fill();
+    if ((G.season || 0) === 3) {
+      /* 雪顶 */
+      ctx.fillStyle = '#e8eef7';
+      for (let i = 0; i < 7; i++) {
+        const bx = i * 160 - off - 160;
+        const bh = 26 + ((i * 53) % 34);
+        ctx.beginPath();
+        ctx.moveTo(bx + 80 - 10, VH * 0.55 - bh);
+        ctx.lineTo(bx + 80, VH * 0.55 - bh - 9);
+        ctx.lineTo(bx + 80 + 10, VH * 0.55 - bh);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
   if (shakeT > 0) {
     shakeX = (rnd() - 0.5) * 4 * shakeT * 20;
     shakeY = (rnd() - 0.5) * 4 * shakeT * 20;
