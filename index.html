@@ -970,6 +970,9 @@ function attemptFishing() {
     if (G.fishCount >= 10) unlock('fish10');
     if (rare) { unlock('silver_fish'); floatText(P.x, P.y - 8, '+银鱼！', '#d9e2f2'); sfx('win'); toast('✨ 稀有！钓到一条银鱼！'); }
     else { floatText(P.x, P.y - 8, '+小鱼', '#5fb8ff'); sfx('harvest'); toast('钓到一条小鱼！'); }
+    /* 鱼出水动画 */
+    const f3 = facingTile();
+    fishJumps.push({ x: f3.x * T + 8, y: f3.y * T + 4, t: 0, img: ICONS[rare ? 'silver' : 'fish'] });
   } else {
     sfx('water');
     toast('鱼儿跑了……');
@@ -1664,6 +1667,7 @@ function updateBgm(dt) {
 
 /* ---------------- 粒子与飘字 ---------------- */
 const parts = [], floats = [];
+const fishJumps = [];
 function particles(x, y, color, n) {
   for (let i = 0; i < n; i++) {
     const a = rnd() * Math.PI * 2, sp = 0.4 + rnd() * 1.2;
@@ -2499,6 +2503,13 @@ function render() {
     ctx.fillText(f.text, Math.round(f.x - ctx.measureText(f.text).width / 2), Math.round(f.y - f.t * 18));
   }
   ctx.globalAlpha = 1;
+  /* 鱼出水动画（世界坐标） */
+  for (const j of fishJumps) {
+    const p = j.t / 0.55;
+    ctx.globalAlpha = 1 - p;
+    ctx.drawImage(j.img, Math.round(j.x - 8), Math.round(j.y - Math.sin(p * Math.PI) * 16));
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 
   /* 光照 */
@@ -2741,6 +2752,11 @@ function update(dt) {
     const f = floats[i];
     f.t += dt;
     if (f.t > f.life) floats.splice(i, 1);
+  }
+  for (let i = fishJumps.length - 1; i >= 0; i--) {
+    const j = fishJumps[i];
+    j.t += dt;
+    if (j.t > 0.55) fishJumps.splice(i, 1);
   }
   /* 相机 */
   const tx = P.x + 8 - VW / 2, ty = P.y + 10 - VH / 2;
