@@ -759,6 +759,12 @@ function updateNpcs(dt) {
       const range = (LAMP.lv || 0) >= 3 ? 55 : 20;   // 星灯变亮，村庄更有生气
       n.tx = n.baseX + (rnd() * 2 - 1) * range;
       n.ty = n.baseY + (rnd() * 2 - 1) * 8;
+      /* 避障：目标格若是实体/水/建筑则回到家门口 */
+      const ttx = Math.floor(n.tx / T), tty = Math.floor(n.ty / T);
+      if (ttx >= 0 && tty >= 0 && ttx < MW && tty < MH &&
+        (SOLID_TILE[tileAt(map, ttx, tty)] || tileAt(map, ttx, tty) === TL.WATER)) {
+        n.tx = n.baseX; n.ty = n.baseY;
+      }
     }
     const dx = n.tx - n.x, dy = n.ty - n.y;
     const d = Math.hypot(dx, dy);
