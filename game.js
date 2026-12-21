@@ -352,13 +352,14 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   const k = e.code;
-  if (G.pause && k !== 'Escape' && k !== 'KeyM') return;
+  if (G.pause && k !== 'Escape' && k !== 'KeyM' && k !== 'KeyH') return;
   if (k === 'Digit1') { G.selected = 'radSeed'; renderHotbar(); }
   if (k === 'Digit2') { G.selected = 'tomSeed'; renderHotbar(); }
   if (k === 'Digit3') { G.selected = 'berSeed'; renderHotbar(); }
   if (k === 'Digit4') { G.selected = 'wood'; renderHotbar(); }
   if (k === 'Digit5') { G.selected = 'stardust'; renderHotbar(); }
   if (k === 'KeyB') openBuild();
+  if (k === 'KeyH') openHelp();
   if (k === 'KeyF') eatSelected();
   if (k === 'KeyG') openGift();
   if (k === 'KeyE' || k === 'Enter') interact();
@@ -853,6 +854,16 @@ function openBuild() {
     if (el.dataset.close) { closePanels(); return; }
     if (el.dataset.b) { closePanels(); placeBuild(el.dataset.b); }
   });
+}
+function openHelp() {
+  showPanel('📖 帮助', `
+    <p><b style="color:var(--gold);">目标</b>：集齐 木材×12、铜锭×3、星屑×3，点亮村中的归星灯。</p>
+    <p><b>来源</b>：木材 = 砍树（2-3/棵）；铜矿 = 矿洞橙色矿（3 铜矿 → 老铁炼 1 铜锭）；星屑 = 矿洞深处的星辉矿 + 蝙蝠掉落。</p>
+    <p><b>节奏</b>：白天种田卖钱 → 夜里下矿 → 2 点前回家睡觉（否则晕倒 -10 金）。</p>
+    <p><b>体力</b>：干活消耗，睡觉回满；吃作物 +15。</p>
+    <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
+    <div class="row"><button class="btn" data-close="1">知道了</button></div>`,
+    e => { if (e.target.closest('button')) closePanels(); });
 }
 function placeBuild(kind) {
   const b = BUILDS[kind];
