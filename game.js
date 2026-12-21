@@ -1061,6 +1061,7 @@ function nextDay(fainted) {
     }
   }
   /* 价格/订单/好感重置 */
+  if (!G.orderDone && G.order) G.orderStreak = 0;   // 当天未交付订单 → 连击中断
   rollPrices();
   rollOrder();
   refreshFestival();
@@ -1124,13 +1125,17 @@ function deliverOrder() {
   G.orderDone = true;
   G.orderCount++;
   if (G.orderCount >= 3) unlock('order3');
+  G.orderStreak = (G.orderStreak || 0) + 1;
+  const streakBonus = Math.min(15, G.orderStreak * 3);
+  G.coins += streakBonus;
+  G.dayStats.earned += streakBonus;
   checkRich();
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
   G.dayStats.earned += reward;
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
-  showDialog('青禾', `「辛苦啦！这是 ${reward} 金币，明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
+  showDialog('青禾', `「辛苦啦！这是 ${reward} 金币${streakBonus > 0 ? '，连续订单奖励 +' + streakBonus : ''}。明天还有新订单哦。」`, [['谢谢！', closeDialog]]);
   updateHud();
 }
 function applyHeartGift(id) {
@@ -1425,6 +1430,7 @@ function checkRich() {
 
 /* ---------------- 音频（WebAudio 合成） ---------------- */
 let AC = null, MUTED = false;
+let VOLUME = 1;      // 1 → 0.6 → 0.3 → 静音 循环
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (AC && AC.state === 'suspended') AC.resume();
@@ -1438,7 +1444,7 @@ function tone(f, dur, type, vol, slide) {
   o.type = type || 'square';
   o.frequency.setValueAtTime(f, c.currentTime);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), c.currentTime + dur);
-  g.gain.setValueAtTime(vol || 0.06, c.currentTime);
+  g.gain.setValueAtTime((vol || 0.06) * VOLUME, c.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
   o.connect(g); g.connect(c.destination);
   o.start(); o.stop(c.currentTime + dur);
@@ -2281,6 +2287,18 @@ function render() {
   if (G.fishing && G.fishing.active) {
     const f2 = facingTile();
     const rx = f2.x * T + 8, ry = f2.y * T + 10;
+    /* 鱼影游动 */
+    const sway = Math.sin(waterT * 2.6) * 5;
+    ctx.fillStyle = 'rgba(20,50,80,.5)';
+    ctx.beginPath();
+    ctx.ellipse(rx + sway, ry + 2, 5, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(rx + sway + 4, ry + 2);
+    ctx.lineTo(rx + sway + 8, ry + 4);
+    ctx.lineTo(rx + sway + 8, ry);
+    ctx.closePath();
+    ctx.fill();
     for (let ring = 0; ring < 2; ring++) {
       const rp = (waterT * 30 + ring * 11) % 22;
       ctx.strokeStyle = 'rgba(200,230,255,' + Math.max(0, (0.5 - rp * 0.023)).toFixed(2) + ')';
@@ -2903,7 +2921,14 @@ function runSelfTest() {
   document.body.appendChild(div);
 }
 
-addEventListener('keydown', e => { if (e.code === 'KeyM') { MUTED = !MUTED; toast(MUTED ? '已静音' : '已开启声音'); } });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') {
+    if (MUTED) { MUTED = false; VOLUME = 0.3; toast('🔊 音量 30%'); }
+    else if (VOLUME >= 1) { VOLUME = 0.6; toast('🔉 音量 60%'); }
+    else if (VOLUME >= 0.6) { VOLUME = 0.3; toast('🔉 音量 30%'); }
+    else { MUTED = true; toast('🔇 已静音'); }
+  }
+});
 try {
   init();
 } catch (err) {
