@@ -3139,7 +3139,7 @@ function init() {
     document.getElementById('hint').style.visibility = 'visible';
   }
   if (vh === '#v=night') { G.minute = 22 * 60; P.x = 12 * T; P.y = 10 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
-  if (vh === '#v=cave') { G.mode = 'cave'; P.x = 3 * T + 4; P.y = 3 * T + 4; rebuildActiveMobs(); }
+  if (vh === '#v=cave') { G.mode = 'cave'; P.x = 3 * T + 4; P.y = 3 * T + 4; rebuildActiveMobs(); G.torchT = 50; }
   if (vh === '#v=day') { G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
   if (vh === '#v=autumn') { G.day = 18; refreshSeason(); G.minute = 10 * 60; P.x = 15 * T; P.y = 20 * T; camX = P.x + 8 - VW / 2; camY = P.y - VH / 2; }
   if (vh === '#v=shop') { G.minute = 10 * 60; P.x = 5 * T; P.y = 11 * T; openShop('qinghe'); }
