@@ -522,6 +522,8 @@ function rollChallenge() {
     { desc: '钓 3 条鱼', type: 'fish', need: 3 },
     { desc: '挖 5 个矿', type: 'mine', need: 5 },
     { desc: '赚 100 金', type: 'earn', need: 100 },
+    { desc: '烹饪 2 道料理', type: 'cook', need: 2 },
+    { desc: '送 2 次礼物', type: 'gift', need: 2 },
   ];
   const c = kinds[Math.floor(rnd() * kinds.length)];
   G.challenge = { ...c, have: 0, done: false };
@@ -533,6 +535,8 @@ function challengeProgress(type, n) {
   if (c.have >= c.need) {
     c.done = true;
     invAdd('stardust', 1);
+    G.flashT = 0.6;
+    particles(P.x + 8, P.y - 8, '#ffd98a', 24, 1.6);
     toast('⭐ 今日挑战完成（' + c.desc + '）！奖励星屑 ×1');
     sfx('win');
     unlock('challenger');
@@ -1496,6 +1500,7 @@ function applyHeartGift(id) {
   if (id === 'laotie') { invAdd('ingot', 2); toast('老铁：这两块铜锭拿去修灯！'); }
   if (id === 'aying') { applyLampBuff(); G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
   NPCS[id].bounce = 0.4;
+  challengeProgress('gift', 1);
   sfx('gift');
   if (Object.values(G.hearts).every(h => h >= 5)) unlock('full_hearts');
 }
@@ -1702,6 +1707,7 @@ function cookRecipe(id) {
   }
   invAdd(id, 1);
   G.cookCount = (G.cookCount || 0) + 1;
+  challengeProgress('cook', 1);
   if (G.cookCount >= 10) unlock('cook10');
   sfx('cook');
   particles(P.x + 8, P.y, '#e8b84b', 12);
