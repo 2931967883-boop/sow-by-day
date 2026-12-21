@@ -302,6 +302,34 @@ const P_BRUTE2 = mkSpr([
   '..gggggggggggggg..',
   '....gggggggggg....',
 ], { g: '#8a5f42', w: '#d9c9a8', e: '#ffd27f' });
+const P_GHOST1 = mkSpr([
+  '....wwwwww....',
+  '..wwwwwwwwww..',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwweeeewwwww.',
+  '.wwweeeewwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '..wwwwwwwwww..',
+  '..w.ww.ww.w...',
+  '...w..ww..w...',
+], { w: '#d9e2f2', e: '#3a4a70' });
+const P_GHOST2 = mkSpr([
+  '....wwwwww....',
+  '..wwwwwwwwww..',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwweeeewwwww.',
+  '.wwweeeewwwww.',
+  '.wwwwwwwwwwww.',
+  '.wwwwwwwwwwww.',
+  '..wwwwwwwwww..',
+  '...w.ww.ww.w..',
+  '....w..ww..w..',
+], { w: '#d9e2f2', e: '#3a4a70' });
 
 /* ---------------- 世界状态 ---------------- */
 const G = {
@@ -2047,7 +2075,7 @@ function updateHud() {
   const o = G.order;
   let orderTxt = o ?
     (G.orderDone ? '✅ 今日订单已交付' :
-      `青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
+      `${o.item === 'fish' || o.item === 'copper' ? '💰 ' : ''}青禾要 ${ITEMS[o.item].name}×${o.need}（已有 ${Math.min(invGet(o.item), o.need)}${invGet(o.item) >= o.need ? '，去交付！' : ''}）`) : '—';
   if ((G.orderStreak || 0) > 0) orderTxt += ' 🔥x' + G.orderStreak;
   document.getElementById('hud-order-txt').textContent = orderTxt;
 }
@@ -2584,9 +2612,10 @@ function render() {
         const spr = (Math.floor(mb.t * 2.5) % 2 === 0) ? P_BRUTE1 : P_BRUTE2;
         ctx.drawImage(spr, Math.round(mb.x - 10), Math.round(mb.y - 12 + Math.sin(mb.t * 3) * 1.5));
       } else if (mb.type === 'ghost') {
-        /* 幽影：半透明蝙蝠变体，带幽光 */
+        /* 幽影：专属幽灵精灵，半透明带幽光 */
         ctx.globalAlpha = 0.6 + 0.15 * Math.sin(mb.t * 4);
-        ctx.drawImage(P_BAT, Math.round(mb.x - 8), Math.round(mb.y - 10 + Math.sin(mb.t * 4) * 2));
+        const gspr = (Math.floor(mb.t * 3) % 2 === 0) ? P_GHOST1 : P_GHOST2;
+        ctx.drawImage(gspr, Math.round(mb.x - 7), Math.round(mb.y - 10 + Math.sin(mb.t * 4) * 2));
         ctx.globalAlpha = 1;
       } else {
         const spr = (Math.floor(mb.t * 6) % 2 === 0) ? P_BAT1 : P_BAT2;
@@ -3447,6 +3476,23 @@ function runSelfTest() {
       m += ' SEASON=' + (!G.raining ? 'OK' : 'FAIL');
     } catch (err) {
       m += ' SEASON=EXC(' + err.message + ')';
+    }
+    /* 幽影（矿洞三层专属怪）击杀与掉落 */
+    try {
+      G.mode = 'cave'; G.caveLevel = 3;
+      genCave(3);
+      rebuildActiveMobs();
+      const g = mobs.find(x => x.type === 'ghost');
+      if (g) {
+        P.x = g.x; P.y = g.y + 4; P.dir = 1;
+        let guard = 0;
+        while (mobs.includes(g) && guard++ < 40) { attack(); }
+        m += ' GHOST=' + (!mobs.includes(g) ? 'OK' : 'FAIL');
+      } else {
+        m += ' GHOST=NOSPAWN';
+      }
+    } catch (err) {
+      m += ' GHOST=EXC(' + err.message + ')';
     }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
