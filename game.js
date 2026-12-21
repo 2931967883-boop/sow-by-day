@@ -1144,6 +1144,9 @@ function nextDay(fainted) {
   if (G.raining) {
     /* 随机雷闪 */
     G.thunderT = 4 + rnd() * 7;
+  } else {
+    G.thunderT = 0;
+    G.thunderFlash = 0;
   }
   if (evtMsg) toast(evtMsg);
   G.lastEvent = evtMsg;
