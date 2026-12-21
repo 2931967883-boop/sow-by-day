@@ -1538,6 +1538,9 @@ function openHelp() {
     <p style="margin-top:8px;border-top:2px solid #33405f;padding-top:8px;"><b style="color:var(--gold);">生涯统计</b>：
       收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 累计收入 ${G.totalEarned || 0} 金 ｜ 已度过 ${G.day} 天</p>
     <p style="margin-top:10px;color:var(--gold);border-top:2px solid #33405f;padding-top:8px;">🏆 成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
+    <div style="height:8px;background:#10151f;border:2px solid #33405f;margin-bottom:8px;">
+      <div style="height:100%;width:${Math.round(Object.values(G.ach).filter(Boolean).length / Object.keys(ACH).length * 100)}%;background:linear-gradient(90deg,#d9a83e,#f0c866);"></div>
+    </div>
     ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button>
     <button class="btn ghost" data-reset="1">🗑 重开新局（清空存档）</button></div>`,
