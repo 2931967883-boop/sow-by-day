@@ -740,6 +740,8 @@ function solidAt(x, y) {
       if (x >= o.x + 2 && x < o.x + 14 && y >= o.y + 6 && y < o.y + 14) return true;
     } else if (o.type.startsWith('ore')) {
       if (x >= o.x + 2 && x < o.x + 14 && y >= o.y + 2 && y < o.y + 14) return true;
+    } else if (o.type === 'crystal') {
+      if (x >= o.x + 3 && x < o.x + 13 && y >= o.y + 2 && y < o.y + 16) return true;
     } else if (o.built || o.type === 'house' || o.type === 'stall' || o.type === 'lamp') {
       if (x >= o.x && x < o.x + (o.w || 16) && y >= o.y && y < o.y + (o.h || 16)) return true;
     }
