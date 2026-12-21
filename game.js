@@ -599,6 +599,7 @@ function updateNpcs(dt) {
     const d = Math.hypot(dx, dy);
     if (d > 2) {
       n.moving = true;
+      n.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : 0;
       n.x += dx / d * Math.min(1.2, d * 0.5 * dt * 8);
       n.y += dy / d * Math.min(1.2, d * 0.5 * dt * 8);
       n.walkT = (n.walkT || 0) + dt;
@@ -1559,6 +1560,7 @@ const BGM_PATTERNS = {
 let bgmStep = 0, bgmTimer = 0;
 let bgmPat = '';
 let ambTimer = 5;
+let windTimer = 4;
 function updateBgm(dt) {
   if (MUTED || !AC) return;          // 静音或尚未解锁音频
   bgmTimer -= dt;
@@ -1584,6 +1586,16 @@ function updateBgm(dt) {
     if (G.mode === 'surface') {
       if (darkness() > 0.3) tone(3200 + rnd() * 800, 0.05, 'sine', 0.012);
       else { tone(900 + rnd() * 300, 0.07, 'sine', 0.012); setTimeout(() => tone(1200 + rnd() * 300, 0.06, 'sine', 0.01), 120); }
+    }
+  }
+  /* 环境风：雨天/冬季阵风 */
+  if (G.mode === 'surface') {
+    windTimer -= dt;
+    if (windTimer <= 0) {
+      windTimer = 6 + rnd() * 6;
+      if (G.raining || (G.season || 0) === 3) {
+        tone(140 + rnd() * 60, 0.9, 'sawtooth', 0.01, 90 + rnd() * 40);
+      }
     }
   }
 }
@@ -2316,7 +2328,7 @@ function render() {
       drawShadow(n.x + 8, n.y + 14);
       const bob = Math.round(Math.sin(waterT * 2.2 + n.x) * 1);
       const bounce = n.bounce ? Math.sin((0.4 - n.bounce) / 0.4 * Math.PI) * -4 : 0;
-      drawChar(n.spr, n.x, n.y + bob + bounce, 0, n.walkT || 0, n.moving, false);
+      drawChar(n.spr, n.x, n.y + bob + bounce, n.dir || 0, n.walkT || 0, n.moving, false);
     } });
   }
   for (const mb of mobsActive) {
