@@ -1258,6 +1258,10 @@ function attack() {
       particles(m.x, m.y, '#ffd27f', 5);
       shake(2);
       sfx('hit');
+      if (G.mode === 'cave') {
+        setTimeout(() => tone(700, 0.05, 'square', 0.015), 80);
+        setTimeout(() => tone(520, 0.05, 'square', 0.01), 170);
+      }
       if (m.hp <= 0) killMob(m);
       break;
     }
