@@ -2244,7 +2244,10 @@ function updateHud() {
     gEl.style.display = 'none';
   }
   const cEl = document.getElementById('hud-challenge');
-  if (G.challenge && !G.challenge.done) {
+  if (G.challenge && G.challenge.done) {
+    cEl.style.display = '';
+    document.getElementById('hud-challenge-txt').textContent = '✅ 今日挑战完成';
+  } else if (G.challenge) {
     cEl.style.display = '';
     document.getElementById('hud-challenge-txt').textContent =
       '挑战：' + G.challenge.desc + ' ' + Math.min(G.challenge.have, G.challenge.need) + '/' + G.challenge.need;
