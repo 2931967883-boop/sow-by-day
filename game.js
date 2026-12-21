@@ -530,12 +530,15 @@ function genCave(level = 1) {
     let type = 'slime';
     const bruteChance = G.day >= 20 ? 0.22 : G.day >= 10 ? 0.12 : 0;
     if (r2() < bruteChance) type = 'brute';
+    else if (level >= 3 && roll < 0.2) type = 'ghost';
     else if (level >= 2 && roll < 0.3) type = 'spider';
     else if (roll < 0.55) type = 'bat';
     const isDay = G.minute >= 6 * 60 && G.minute < 19 * 60;
     let hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) :
+      type === 'ghost' ? 4 + level :
       type === 'brute' ? 12 + G.day : 6 + level;
     let dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) :
+      type === 'ghost' ? 2 + Math.floor(level / 2) :
       type === 'brute' ? 4 : 2 + level;
     if (isDay && type !== 'brute') { hp = Math.max(1, hp - 1); dmg = Math.max(1, dmg - 1); }
     if (isDay && r2() < 0.25) continue;   // 白天部分怪物不出现（昼耕夜掘主题）
@@ -1038,6 +1041,7 @@ function killMob(m) {
     invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0');
     invAdd('copper', 2); floatText(m.x, m.y - 8, '+铜矿×2', '#e8913a');
   }
+  if (m.type === 'ghost' && rnd() < 0.5) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
 }
 let swingT = 0, swingOx = 0, swingOy = 0;
 function swingFx(ox, oy) { swingT = 0.15; swingOx = ox; swingOy = oy; }
@@ -1058,7 +1062,7 @@ function updateMobs(dt) {
       floatText(m.x, m.y - 14, '!', '#ffd27f');
     }
     if (m.alertT > 0) { m.alertT -= dt; continue; }   // 察觉停顿（反应时间）
-    const spd = m.type === 'bat' ? 1.6 : m.type === 'spider' ? 1.1 : m.type === 'brute' ? 0.62 : 0.9;
+    const spd = m.type === 'bat' ? 1.6 : m.type === 'ghost' ? 1.35 : m.type === 'spider' ? 1.1 : m.type === 'brute' ? 0.62 : 0.9;
     if (dist > 13) {
       const nx = m.x + dx / dist * spd, ny = m.y + dy / dist * spd;
       const wt = tileAt(curMap(), Math.floor(nx / T), Math.floor(ny / T));
@@ -1118,7 +1122,7 @@ function nextDay(fainted) {
   /* 每日随机事件 */
   const evtRoll = rnd();
   let evtMsg = '';
-  if (evtRoll < 0.12) {
+  if (evtRoll < 0.12 && (G.season || 0) !== 3) {   // 冬季只下雪不下雨
     for (const o of objs) if (o.type === 'crop') { o.watered = true; }
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       if (tileAt(map, x, y) === TL.SOIL) setTile(map, x, y, TL.SOILWET);
@@ -1134,7 +1138,7 @@ function nextDay(fainted) {
     invAdd('stardust', 1);
     evtMsg = '🌠 昨夜有流星雨，捡到 1 个星屑！';
   }
-  if (evtRoll >= 0.12) G.raining = false;
+  if (evtRoll >= 0.12 || (G.season || 0) === 3) G.raining = false;
   if (G.raining) {
     /* 随机雷闪 */
     G.thunderT = 4 + rnd() * 7;
@@ -2428,6 +2432,11 @@ function render() {
       } else if (mb.type === 'brute') {
         const spr = (Math.floor(mb.t * 2.5) % 2 === 0) ? P_BRUTE1 : P_BRUTE2;
         ctx.drawImage(spr, Math.round(mb.x - 10), Math.round(mb.y - 12 + Math.sin(mb.t * 3) * 1.5));
+      } else if (mb.type === 'ghost') {
+        /* 幽影：半透明蝙蝠变体，带幽光 */
+        ctx.globalAlpha = 0.6 + 0.15 * Math.sin(mb.t * 4);
+        ctx.drawImage(P_BAT, Math.round(mb.x - 8), Math.round(mb.y - 10 + Math.sin(mb.t * 4) * 2));
+        ctx.globalAlpha = 1;
       } else {
         const spr = (Math.floor(mb.t * 6) % 2 === 0) ? P_BAT1 : P_BAT2;
         ctx.save();
