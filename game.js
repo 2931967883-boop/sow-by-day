@@ -2940,6 +2940,12 @@ function render() {
   }
   /* 钓鱼小游戏 UI */
   if (G.fishing && G.fishing.active) {
+    /* 聚焦暗角 */
+    const vg = ctx.createRadialGradient(VW / 2, VH / 2, VH * 0.3, VW / 2, VH / 2, VH * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.45)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, VW, VH);
     const f = G.fishing;
     const bx = VW / 2 - 70, by = VH - 52, bw = 140;
     ctx.fillStyle = 'rgba(13,17,25,.85)';
