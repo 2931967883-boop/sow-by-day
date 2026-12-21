@@ -31,6 +31,15 @@ const ITEMS = {
   ingot:    { name: '铜锭',   icon: 'ingot',  base: 25 },
   stardust: { name: '星屑',   icon: 'stardust', base: 60 },
   fish:     { name: '小鱼',   icon: 'fish',     base: 30 },
+  soup:     { name: '萝卜汤', icon: 'soup',     base: 40 },
+  grilled:  { name: '烤鱼',   icon: 'grilled',  base: 60 },
+  bento:    { name: '星光便当', icon: 'bento',  base: 100 },
+};
+/* 料理：食谱与效果 */
+const RECIPES = {
+  soup:    { name: '萝卜汤', cost: { radish: 2 },        energy: 30, desc: '回复 30 体力' },
+  grilled: { name: '烤鱼',   cost: { fish: 2 },          energy: 50, desc: '回复 50 体力' },
+  bento:   { name: '星光便当', cost: { berry: 1, fish: 1 }, energy: 80, desc: '回复 80 体力' },
 };
 const CROPS = {
   radSeed: { name: '萝卜', item: 'radish', stages: 3, grow: 2 },   // 2 天熟
@@ -227,6 +236,36 @@ const P_SWORD = mkSpr([
   '..gggg........',
   '..gg..........',
 ], { m: '#c9d2e0', g: '#c9a24a' });
+const P_BRUTE1 = mkSpr([
+  '....gggggggggg....',
+  '..gggggggggggggg..',
+  '.gggwgggggggggggg.',
+  'gggggggggggggggggg',
+  'gggwwggggggggggggg',
+  'gggggggeeggggggggg',
+  'gggggggeeggggggggg',
+  'gggggggggggggggggg',
+  'gggggggggggggggggg',
+  'gggggggggggggggggg',
+  '.gggggggggggggggg.',
+  '..gggggggggggggg..',
+  '....gggggggggg....',
+], { g: '#8a5f42', w: '#d9c9a8', e: '#ffd27f' });
+const P_BRUTE2 = mkSpr([
+  '....gggggggggg....',
+  '..gggggggggggggg..',
+  '.gggggggggggggggg.',
+  'gggwgggggggggggggg',
+  'gggggggggggggggggg',
+  'gggggggeeggggggggg',
+  'gggggggeeggggggggg',
+  'gggggggggggggggggg',
+  'gggwwggggggggggggg',
+  'gggggggggggggggggg',
+  '.gggggggggggggggg.',
+  '..gggggggggggggg..',
+  '....gggggggggg....',
+], { g: '#8a5f42', w: '#d9c9a8', e: '#ffd27f' });
 
 /* ---------------- 世界状态 ---------------- */
 const G = {
@@ -290,6 +329,9 @@ const ACH = {
   speed_win:     { name: '灯火神速', desc: '5 天内修复归星灯' },
   full_hearts:   { name: '万人迷', desc: '三位村民好感全部 5♥' },
   fisher:        { name: '愿者上钩', desc: '第一次钓到鱼' },
+  lamp_lv2:      { name: '星火',     desc: '归星灯升级至星火' },
+  lamp_lv3:      { name: '星辉',     desc: '归星灯升级至星辉' },
+  lamp_lv4:      { name: '永恒',     desc: '归星灯升至最高级' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -419,10 +461,14 @@ function genCave(level = 1) {
     if (Math.abs(x - 3) + Math.abs(y - 3) < 6) continue;
     const roll = r2();
     let type = 'slime';
-    if (level >= 2 && roll < 0.3) type = 'spider';
+    const bruteChance = G.day >= 20 ? 0.22 : G.day >= 10 ? 0.12 : 0;
+    if (r2() < bruteChance) type = 'brute';
+    else if (level >= 2 && roll < 0.3) type = 'spider';
     else if (roll < 0.55) type = 'bat';
-    const hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) : 6 + level;
-    const dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) : 2 + level;
+    const hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) :
+      type === 'brute' ? 12 + G.day : 6 + level;
+    const dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) :
+      type === 'brute' ? 4 : 2 + level;
     mobs.push({ x: x * T + 4, y: y * T + 4, type, hp, hpMax: hp, dmg, cd: 0, hitT: 0, dir: 1, t: r2() * 100, level });
     mobCount++;
   }
@@ -497,6 +543,13 @@ function updateNpcs(dt) {
 
 /* 归星灯 */
 const LAMP = { x: 12 * T, y: 9 * T - 8, repaired: false };
+/* 星灯升级（通关后的长期目标链） */
+const LAMP_LV = [
+  { name: '余烬',   cost: {},        buff: '—' },
+  { name: '星火',   cost: { wood: 20, ingot: 5, stardust: 5 }, buff: '体力上限 +20' },
+  { name: '星辉',   cost: { ingot: 10, stardust: 10 },        buff: '收购价 +10%' },
+  { name: '永恒',   cost: { ingot: 20, stardust: 20, fish: 10 }, buff: '光照范围扩大 + 体力上限再 +10' },
+];
 
 /* 玩家 */
 const P = {
@@ -666,6 +719,8 @@ function interact() {
   }
   /* 归星灯 */
   if (o && o.type === 'lamp') { tryRepairLamp(); return; }
+  /* 石炉烹饪 */
+  if (o && o.built && o.kind === 'oven') { openCook(); return; }
   /* 树/石/矿 */
   if (o && (o.type === 'tree' || o.type === 'rock' || o.type.startsWith('ore'))) { mineObj(o); return; }
   /* NPC */
@@ -857,6 +912,10 @@ function killMob(m) {
     if (rnd() < 0.45) { invAdd('copper', 1); floatText(m.x, m.y, '+铜矿', '#e8913a'); }
     if (rnd() < 0.2) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
   }
+  if (m.type === 'brute') {
+    invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0');
+    invAdd('copper', 2); floatText(m.x, m.y - 8, '+铜矿×2', '#e8913a');
+  }
 }
 let swingT = 0, swingOx = 0, swingOy = 0;
 function swingFx(ox, oy) { swingT = 0.15; swingOx = ox; swingOy = oy; }
@@ -870,7 +929,7 @@ function updateMobs(dt) {
     const dx = P.x - m.x, dy = P.y - m.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 140) continue;
-    const spd = m.type === 'bat' ? 1.6 : m.type === 'spider' ? 1.1 : 0.9;
+    const spd = m.type === 'bat' ? 1.6 : m.type === 'spider' ? 1.1 : m.type === 'brute' ? 0.62 : 0.9;
     if (dist > 13) {
       const nx = m.x + dx / dist * spd, ny = m.y + dy / dist * spd;
       const wt = tileAt(curMap(), Math.floor(nx / T), Math.floor(ny / T));
@@ -1018,7 +1077,7 @@ function applyHeartGift(id) {
   unlock('hearts5');
   if (id === 'qinghe') { toast('青禾：以后种子给你打 8 折！'); G.discount = true; }
   if (id === 'laotie') { invAdd('ingot', 2); toast('老铁：这两块铜锭拿去修灯！'); }
-  if (id === 'aying') { G.maxEnergy = 120; G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
+  if (id === 'aying') { applyLampBuff(); G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
   sfx('gift');
   if (Object.values(G.hearts).every(h => h >= 5)) unlock('full_hearts');
 }
@@ -1056,7 +1115,7 @@ function openShop(id) {
     ['tomSeed', '番茄种子'],
     ['berSeed', '星莓种子'],
   ];
-  const sellable = ['radish', 'tomato', 'berry', 'fish', 'wood', 'stone', 'copper', 'stardust'];
+  const sellable = ['radish', 'tomato', 'berry', 'fish', 'soup', 'grilled', 'bento', 'wood', 'stone', 'copper', 'stardust'];
   let html = `<p>${seller.name}的货架（金币 <b>${G.coins}</b>）</p>`;
   if (id === 'qinghe') {
     for (const [it, nm] of seedRows) {
@@ -1078,7 +1137,8 @@ function openShop(id) {
   html += `<p style="margin-top:10px;color:var(--gold);">出售你的物品：${G.festival ? '（🎪 集市日收购价 ×1.5）' : ''}</p>`;
   for (const it of sellable) {
     if (!invGet(it)) continue;
-    const sellPrice = Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
+    const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
+    const sellPrice = Math.round(G.prices[it] * priceMul);
     html += `<div class="shoprow"><span class="nm">${ITEMS[it].name} ×${invGet(it)}</span>
       <button class="btn ghost" data-sell="${it}">卖 ${sellPrice} 金/个</button></div>`;
   }
@@ -1102,8 +1162,9 @@ function onShopClick(e) {
   }
   if (el.dataset.sell) {
     const it = el.dataset.sell;
-    invTake(it, 1); G.coins += Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
-    G.dayStats.earned += Math.round(G.prices[it] * (G.festival ? 1.5 : 1));
+    const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
+    invTake(it, 1); G.coins += Math.round(G.prices[it] * priceMul);
+    G.dayStats.earned += Math.round(G.prices[it] * priceMul);
     checkRich();
     sfx('coin');
     openShop(curShopId || 'qinghe');
@@ -1131,6 +1192,7 @@ const BUILDS = {
   flower:    { name: '花坛', cost: { wood: 1 }, w: 1, h: 1 },
   lamp:      { name: '灯柱', cost: { wood: 3, stardust: 1 }, w: 1, h: 1, light: true },
   sprinkler: { name: '洒水器', cost: { ingot: 2 }, w: 1, h: 1 },
+  oven:      { name: '石炉',   cost: { stone: 5, wood: 5 }, w: 1, h: 1 },
 };
 function openBuild() {
   if (G.mode !== 'surface') { toast('只能在地面建造'); return; }
@@ -1171,6 +1233,34 @@ function openHelp() {
       if (e.target.closest('button')) closePanels();
     });
 }
+function openCook() {
+  let html = '<p>选择要烹饪的料理：</p>';
+  for (const id in RECIPES) {
+    const r = RECIPES[id];
+    const costStr = Object.entries(r.cost).map(([it, n]) => ITEMS[it].name + '×' + n).join(' + ');
+    const have = Object.entries(r.cost).every(([it, n]) => invGet(it) >= n);
+    html += `<div class="shoprow"><span class="nm">🍲 ${r.name}（${r.desc}）</span><span class="pr">${costStr}</span>
+      <button class="btn ghost" data-cook="${id}" ${have ? '' : 'disabled'}>烹饪</button></div>`;
+  }
+  html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
+  showPanel('🍲 石炉', html, e => {
+    const el = e.target.closest('button');
+    if (!el) return;
+    if (el.dataset.close) { closePanels(); return; }
+    if (el.dataset.cook) { cookRecipe(el.dataset.cook); }
+  });
+}
+function cookRecipe(id) {
+  const r = RECIPES[id];
+  for (const [it, n] of Object.entries(r.cost)) {
+    if (!invTake(it, n)) { toast('材料不足'); return; }
+  }
+  invAdd(id, 1);
+  sfx('build');
+  particles(P.x + 8, P.y, '#e8b84b', 12);
+  toast('做好了：' + r.name + '！');
+  openCook();
+}
 function placeBuild(kind) {
   const b = BUILDS[kind];
   const f = facingTile();
@@ -1187,7 +1277,7 @@ function placeBuild(kind) {
   toast('建好了：' + b.name);
 }
 function tryRepairLamp() {
-  if (LAMP.repaired) { toast('归星灯已经修好了'); return; }
+  if (LAMP.repaired) { tryUpgradeLamp(); return; }
   const need = { wood: 12, ingot: 3, stardust: 3 };
   const missing = Object.entries(need).filter(([it, n]) => invGet(it) < n)
     .map(([it, n]) => ITEMS[it].name + ' ' + invGet(it) + '/' + n);
@@ -1197,7 +1287,9 @@ function tryRepairLamp() {
   }
   for (const [it, n] of Object.entries(need)) invTake(it, n);
   LAMP.repaired = true;
+  LAMP.lv = 1;
   G.won = true;
+  applyLampBuff();
   unlock('win');
   if (G.day <= 5) unlock('speed_win');
   sfx('win');
@@ -1211,15 +1303,39 @@ function tryRepairLamp() {
     e => { if (e.target.closest('button')) closePanels(); });
   save();
 }
+function tryUpgradeLamp() {
+  const lv = LAMP.lv || 1;
+  if (lv >= LAMP_LV.length) { toast('归星灯已是最高的「' + LAMP_LV[lv - 1].name + '」等级'); return; }
+  const next = LAMP_LV[lv];
+  const missing = Object.entries(next.cost).filter(([it, n]) => invGet(it) < n)
+    .map(([it, n]) => ITEMS[it].name + ' ' + invGet(it) + '/' + n);
+  if (missing.length) {
+    toast('升级到「' + next.name + '」需要：' + Object.entries(next.cost).map(([it, n]) => ITEMS[it].name + '×' + n).join('、') + '（缺：' + missing.join('，') + '）');
+    return;
+  }
+  for (const [it, n] of Object.entries(next.cost)) invTake(it, n);
+  LAMP.lv = lv + 1;
+  applyLampBuff();
+  sfx('win');
+  particles(LAMP.x + 8, LAMP.y + 8, '#ffd98a', 60);
+  toast('✨ 归星灯升级为「' + LAMP_LV[LAMP.lv - 1].name + '」！' + LAMP_LV[LAMP.lv - 1].buff);
+  unlock('lamp_lv' + LAMP.lv);
+  save();
+}
+function applyLampBuff() {
+  const lv = LAMP.lv || 1;
+  G.maxEnergy = 100 + (lv >= 2 ? 20 : 0) + (lv >= 4 ? 10 : 0) + (G.hearts.aying >= 3 || NPCS.aying.heartGiven ? 20 : 0);
+}
 
 /* ---------------- 吃东西 ---------------- */
 function eatSelected() {
-  const foods = ['radish', 'tomato', 'berry'].filter(x => invGet(x) > 0);
+  const foods = ['bento', 'grilled', 'soup', 'radish', 'tomato', 'berry'].filter(x => invGet(x) > 0);
   if (!foods.length) { toast('背包里没有吃的'); return; }
   const it = foods[0];
   invTake(it, 1);
-  G.energy = Math.min(G.maxEnergy, G.energy + 15);
-  floatText(P.x, P.y - 8, '+15 体力', '#5fd68b');
+  const gain = RECIPES[it] ? RECIPES[it].energy : 15;
+  G.energy = Math.min(G.maxEnergy, G.energy + gain);
+  floatText(P.x, P.y - 8, '+' + gain + ' 体力', '#5fd68b');
   sfx('eat');
 }
 function checkRich() {
@@ -1447,6 +1563,30 @@ const ICONS = {
     '.......bb.......',
     '..e.............',
   ], { b: '#5fb8ff', e: '#1a3a58' }),
+  soup: mkSpr([
+    '....cccccc......',
+    '...cwwwwwwc.....',
+    '...cwwwwwwc.....',
+    '....cccccc......',
+    '.....gggg.......',
+    '......gg........',
+  ], { c: '#8a93a5', w: '#e8b84b', g: '#5cab42' }),
+  grilled: mkSpr([
+    '....bbbbbb......',
+    '...bwwwwwwb.....',
+    '...bwwwwwwb.....',
+    '....bbbbbb......',
+    '.....gggg.......',
+    '......gg........',
+  ], { b: '#8a5a3b', w: '#e8a05c', g: '#5cab42' }),
+  bento: mkSpr([
+    '..rrrrrrrrrr....',
+    '..rwwwwwwwwr....',
+    '..rwwbbwwwwr....',
+    '..rwwbbwwwwr....',
+    '..rwwwwwwwwr....',
+    '..rrrrrrrrrr....',
+  ], { r: '#4a5a8a', w: '#e8eef7', b: '#5fb8ff' }),
 };
 
 const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'wood', 'stardust'];
@@ -1473,7 +1613,15 @@ function updateHud() {
   document.getElementById('hud-cave').style.display = G.mode === 'cave' ? '' : 'none';
   document.getElementById('hud-cave-txt').textContent = '矿洞 L' + (G.caveLevel || 1) + '/3';
   if (LAMP.repaired) {
-    document.getElementById('hud-goal-txt').textContent = '归星灯已点亮 ✨';
+    const lv = LAMP.lv || 1;
+    if (lv >= LAMP_LV.length) {
+      document.getElementById('hud-goal-txt').textContent = '✨ 归星灯「永恒」· 最高等级';
+    } else {
+      const next = LAMP_LV[lv];
+      const parts = Object.entries(next.cost);
+      const pct = Math.round(parts.reduce((s, [it, n]) => s + Math.min(1, invGet(it) / n), 0) / parts.length * 100);
+      document.getElementById('hud-goal-txt').textContent = `✨「${LAMP_LV[lv - 1].name}」→「${next.name}」升级 ${pct}%`;
+    }
   } else {
     const wood = Math.min(1, invGet('wood') / 12), ingot = Math.min(1, invGet('ingot') / 3), star = Math.min(1, invGet('stardust') / 3);
     const pct = Math.round((wood + ingot + star) / 3 * 100);
@@ -1530,7 +1678,7 @@ function save() {
     localStorage.setItem('sowbyday', JSON.stringify({
       day: G.day, minute: G.minute, energy: G.energy, hp: G.hp, coins: G.coins, inv: G.inv,
       hearts: G.hearts, tools: G.tools, prices: G.prices, order: G.order, orderDone: G.orderDone,
-      won: G.won, discount: G.discount, lamp: LAMP.repaired,
+      won: G.won, discount: G.discount, lamp: LAMP.repaired, lampLv: LAMP.lv || 1,
       ach: G.ach, orderCount: G.orderCount, buildCount: G.buildCount,
       dayStats: G.dayStats,
       npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
@@ -1550,9 +1698,11 @@ function load() {
       ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0,
       dayStats: s.dayStats || { harvested: 0, earned: 0 } });
     LAMP.repaired = s.lamp;
+    LAMP.lv = s.lampLv || (s.lamp ? 1 : 0);
     const gifts = s.npcGifts || {};
     NPCS.qinghe.heartGiven = !!gifts.qinghe; NPCS.laotie.heartGiven = !!gifts.laotie; NPCS.aying.heartGiven = !!gifts.aying;
-    if (gifts.aying) G.maxEnergy = 120;
+    applyLampBuff();
+    G.energy = Math.min(G.energy, G.maxEnergy);
     for (const c of s.crops || []) addObj({ x: c.x, y: c.y, type: 'crop', seed: c.seed, stage: c.stage, watered: c.watered, yield: c.yield, solid: false });
     for (const b of s.built || []) {
       const def = BUILDS[b.kind];
@@ -1724,6 +1874,16 @@ function drawObjSprite(o, c) {
       c.fillStyle = '#5a6472'; c.fillRect(ox + 3, oy + 10, 10, 4);
       c.fillStyle = '#c9a24a'; c.fillRect(ox + 6, oy + 6, 4, 5);
       c.fillStyle = '#5fb8ff'; c.fillRect(ox + 5, oy + 2, 6, 4);
+    } else if (o.kind === 'oven') {
+      c.fillStyle = '#5f6878';
+      c.fillRect(ox + 2, oy + 4, 12, 12);
+      c.fillStyle = '#8a93a5';
+      c.fillRect(ox + 2, oy + 4, 12, 3);
+      c.fillStyle = '#2a2f38';
+      c.fillRect(ox + 4, oy + 9, 8, 5);
+      c.fillStyle = '#e8913a';
+      c.fillRect(ox + 5, oy + 11, 3, 2); c.fillRect(ox + 9, oy + 12, 2, 2);
+      c.fillStyle = '#c9a24a'; c.fillRect(ox + 2, oy + 16, 12, 2);
     }
   } else if (o.type === 'lamp') {
     /* 归星灯 */
@@ -1893,6 +2053,9 @@ function render() {
         else ctx.translate(Math.round(mb.x - 8), Math.round(mb.y - 8));
         ctx.drawImage(spr, 0, 0);
         ctx.restore();
+      } else if (mb.type === 'brute') {
+        const spr = (Math.floor(mb.t * 2.5) % 2 === 0) ? P_BRUTE1 : P_BRUTE2;
+        ctx.drawImage(spr, Math.round(mb.x - 10), Math.round(mb.y - 12 + Math.sin(mb.t * 3) * 1.5));
       } else {
         const spr = (Math.floor(mb.t * 6) % 2 === 0) ? P_BAT1 : P_BAT2;
         ctx.save();
@@ -1981,7 +2144,7 @@ function render() {
     lights.push([P.x + 8 - camX, P.y + 10 - camY, G.mode === 'cave' ? 70 : 85]);
     if (G.mode === 'surface') {
       for (const o of objs) if (o.built && o.kind === 'lamp') lights.push([o.x + 8 - camX, o.y + 8 - camY, 90]);
-      if (LAMP.repaired) lights.push([LAMP.x + 8 - camX, LAMP.y + 8 - camY, 130]);
+      if (LAMP.repaired) lights.push([LAMP.x + 8 - camX, LAMP.y + 8 - camY, 130 + ((LAMP.lv || 1) >= 4 ? 40 : 0)]);
     }
     for (const [lx, ly, r] of lights) {
       const g = lc.createRadialGradient(lx, ly, r * 0.15, lx, ly, r);
@@ -2172,7 +2335,7 @@ function updateHint() {
   else if (t === TL.SOIL || t === TL.SOILWET) txt = 'E：播种 / 浇水';
   else {
     const o = objAtFacing();
-    if (o && o.type === 'lamp') txt = LAMP.repaired ? '归星灯已点亮' : 'E：修复归星灯（木12 铜锭3 星屑3）';
+    if (o && o.type === 'lamp') txt = LAMP.repaired ? 'E：升级归星灯' : 'E：修复归星灯（木12 铜锭3 星屑3）';
     else if (o && (o.type === 'tree' || o.type === 'rock' || o.type.startsWith('ore'))) txt = 'E：采集';
     else if (o && o.type === 'crop') {
       const c = o;
@@ -2477,6 +2640,22 @@ function runSelfTest() {
       m += ' FAINT=' + (G.day === d0 + 1 && G.mode === 'surface' && G.hp === G.maxHp && G.coins === 50 ? 'OK' : 'FAIL');
     } catch (err) {
       m += ' FAINT=EXC(' + err.message + ')';
+    }
+    /* 烹饪与星灯升级 */
+    try {
+      G.mode = 'surface';
+      invAdd('radish', 2);
+      cookRecipe('soup');
+      m += ' COOK=' + (invGet('soup') >= 1 ? 'OK' : 'FAIL');
+      G.energy = 20;
+      eatSelected();
+      m += ' EAT=' + (G.energy === 50 ? 'OK' : 'FAIL(' + G.energy + ')');
+      LAMP.repaired = true; LAMP.lv = 1;
+      invAdd('wood', 20); invAdd('ingot', 5); invAdd('stardust', 5);
+      tryUpgradeLamp();
+      m += ' LAMPUP=' + (LAMP.lv === 2 && G.maxEnergy >= 120 ? 'OK' : 'FAIL(' + LAMP.lv + ')');
+    } catch (err) {
+      m += ' COOK/LAMP=EXC(' + err.message + ')';
     }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
