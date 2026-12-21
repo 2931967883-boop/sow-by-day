@@ -878,6 +878,7 @@ function interact() {
       const item = CROPS[crop.seed].item;
       invAdd(item, crop.yield || 1);
       G.dayStats.harvested += crop.yield || 1;
+      G.totalHarvested = (G.totalHarvested || 0) + (crop.yield || 1);
       removeCrop(crop);
       unlock('first_harvest');
       G.actT = 0.4; G.actType = 'pick';   // 收获弯腰动作
@@ -1062,6 +1063,7 @@ function killMob(m) {
   const deathN = m.type === 'brute' ? 22 : m.type === 'slime' ? 12 : 9;
   particles(m.x, m.y, deathCol, deathN);
   sfx('kill');
+  G.killCount = (G.killCount || 0) + 1;
   unlock('first_kill');
   if (m.type === 'slime' && rnd() < 0.4) { invAdd('stone', 1); floatText(m.x, m.y, '+石头', '#9aa4b2'); }
   if (m.type === 'bat' && rnd() < 0.25) { invAdd('stardust', 1); floatText(m.x, m.y, '+星屑', '#8fe0f0'); }
@@ -1307,8 +1309,8 @@ function openShop(id) {
   if (id === 'qinghe') {
     for (const [it, nm] of seedRows) {
       const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
-    html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
-      <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
+      html += `<div class="shoprow"><span class="nm">🌱 ${nm} <span class="pr">（已有 ${invGet(it)}）</span></span>
+        <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
     }
   }
   if (id === 'laotie') {
@@ -1424,6 +1426,8 @@ function openHelp() {
     <p><b>好感</b>：每天和村民说话 +1♥，送作物 +1♥；3♥ 解锁专属回报。</p>
     <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
     <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
+    <p style="margin-top:8px;border-top:2px solid #33405f;padding-top:8px;"><b style="color:var(--gold);">生涯统计</b>：
+      收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 已度过 ${G.day} 天</p>
     <p style="margin-top:10px;color:var(--gold);border-top:2px solid #33405f;padding-top:8px;">🏆 成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
     ${achRows}
     <div class="row"><button class="btn" data-close="1">知道了</button>
@@ -1819,17 +1823,35 @@ const ICONS = {
   ], { s: '#d9e2f2', e: '#3a4a70' }),
 };
 
-const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'wood', 'stardust'];
+const hotbarIds = ['radSeed', 'tomSeed', 'berSeed', 'food', 'fishslot'];
 function renderHotbar() {
   const el = document.getElementById('hotbar');
   el.innerHTML = hotbarIds.map(id => {
-    const icon = ICONS[id];
-    return `<div class="slot ${G.selected === id ? 'sel' : ''}" data-id="${id}" title="${ITEMS[id].name}">
+    /* 动态槽：料理（最优）与鱼 */
+    let real = id, count = 0, name = '';
+    if (id === 'food') {
+      real = ['bento', 'grilled', 'soup'].find(x => invGet(x) > 0) || 'soup';
+      count = invGet(real);
+      name = RECIPES[real] ? RECIPES[real].name : '料理';
+    } else if (id === 'fishslot') {
+      real = invGet('silver') > 0 ? 'silver' : 'fish';
+      count = invGet(real);
+      name = ITEMS[real].name;
+    } else {
+      count = invGet(id);
+      name = ITEMS[id].name;
+    }
+    const icon = ICONS[real];
+    return `<div class="slot ${G.selected === id ? 'sel' : ''}" data-id="${id}" title="${name}">
       ${icon ? `<img src="${icon.toDataURL()}" width="32" height="32" style="image-rendering:pixelated;">` : ''}
-      <span class="n">${invGet(id)}</span></div>`;
+      <span class="n">${count}</span></div>`;
   }).join('');
   el.querySelectorAll('.slot').forEach(s => {
-    s.addEventListener('click', () => { G.selected = s.dataset.id; renderHotbar(); sfx('talk'); });
+    s.addEventListener('click', () => {
+      const id = s.dataset.id;
+      if (id === 'food' || id === 'fishslot') { eatSelected(); sfx('eat'); renderHotbar(); }
+      else { G.selected = id; renderHotbar(); sfx('talk'); }
+    });
   });
 }
 function fmtTime() {
