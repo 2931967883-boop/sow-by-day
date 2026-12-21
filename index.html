@@ -2226,6 +2226,55 @@ function runSelfTest() {
     let lit = 0;
     for (let i = 0; i < d.length; i += 40) if (d[i] + d[i + 1] + d[i + 2] > 30) lit++;
     m += ' RENDER=' + (lit > 100 ? 'OK' : 'FAIL');
+    /* 第一天走查：以 interact 为主的真实操作序列 */
+    try {
+      G.mode = 'surface'; G.caveLevel = 1; G.fade = 0;
+      G.coins = 50; G.inv = { radSeed: 4, tomSeed: 2, berSeed: 1 };
+      G.day = 1; G.minute = 6 * 60; G.energy = 100; G.hp = 20;
+      objs.length = 0;
+      genSurface();
+      genCave(1); genCave(2); genCave(3);
+      rebuildActiveMobs();
+      /* 锄地 + 播种 + 浇水（3 格，全部走 interact） */
+      for (let i = 0; i < 3; i++) {
+        const tx = 12 + i, ty = 22;
+        P.x = tx * T; P.y = (ty + 1) * T - 4; P.dir = 1;
+        interact();                       // 锄地
+        G.selected = 'radSeed';
+        interact();                       // 播种
+        interact();                       // 浇水
+        const c = cropAt(tx, ty);
+        if (!c || !c.watered) throw new Error('walkthrough crop step failed at ' + tx);
+      }
+      /* 砍一棵树（找到最近树，站在其下方） */
+      const tree = objs.find(o => o.type === 'tree');
+      if (tree) {
+        P.x = tree.x; P.y = tree.y + T - 4; P.dir = 1;
+        for (let h = 0; h < 4; h++) { if (objs.includes(tree)) interact(); }
+      }
+      const wood0 = invGet('wood');
+      /* 下矿挖矿 */
+      G.mode = 'surface';
+      P.x = 43 * T; P.y = 8 * T - 4; P.dir = 1;
+      interact();                         // 进洞（面朝 43,7 MINE）
+      const ore = caveObjs.find(o => o.type === 'oreCopper');
+      if (ore) {
+        P.x = ore.x; P.y = ore.y + T - 4; P.dir = 1;
+        for (let h = 0; h < 3; h++) { if (caveObjs.includes(ore)) interact(); }
+      }
+      const copper0 = invGet('copper');
+      /* 回地面 */
+      P.x = P.spawnCave.x; P.y = P.spawnCave.y; P.dir = 2;
+      interact();
+      const backSurface = G.mode === 'surface';
+      /* 睡觉 */
+      G.minute = 20 * 60;
+      P.x = 19 * T; P.y = 6 * T + 8; P.dir = 1;
+      interact();
+      m += ' WT=' + (G.day === 2 && copper0 > 0 && backSurface ? 'OK' : 'FAIL(' + G.day + ',' + copper0 + ',' + G.mode + ',' + invGet('wood') + ')');
+    } catch (err) {
+      m += ' WT=EXC(' + err.message + ')';
+    }
   } catch (err) {
     m += ' EXC=' + (err && err.message);
   }
