@@ -3624,7 +3624,7 @@ function runSelfTest() {
       if (g) {
         P.x = g.x; P.y = g.y + 4; P.dir = 1;
         let guard = 0;
-        while (mobs.includes(g) && guard++ < 40) { attack(); }
+        while (mobs.includes(g) && guard++ < 40) { attack(); P.atkCd = 0; }
         m += ' GHOST=' + (!mobs.includes(g) ? 'OK' : 'FAIL');
       } else {
         m += ' GHOST=NOSPAWN';
