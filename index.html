@@ -1296,6 +1296,7 @@ const BGM_PATTERNS = {
   cave:  [196.00, 233.08, 261.63, 233.08, 174.61, 196.00, 233.08, 174.61],
 };
 let bgmStep = 0, bgmTimer = 0;
+let ambTimer = 5;
 function updateBgm(dt) {
   if (MUTED || !AC) return;          // 静音或尚未解锁音频
   bgmTimer -= dt;
@@ -1306,6 +1307,15 @@ function updateBgm(dt) {
     bgmStep++;
     tone(f, 0.5, 'triangle', 0.018);
     if (bgmStep % 4 === 0) tone(f / 2, 0.7, 'sine', 0.02);
+  }
+  /* 昼夜环境音：白天鸟鸣 / 夜晚虫鸣 */
+  ambTimer -= dt;
+  if (ambTimer <= 0) {
+    ambTimer = 3.5 + rnd() * 5;
+    if (G.mode === 'surface') {
+      if (darkness() > 0.3) tone(3200 + rnd() * 800, 0.05, 'sine', 0.012);
+      else { tone(900 + rnd() * 300, 0.07, 'sine', 0.012); setTimeout(() => tone(1200 + rnd() * 300, 0.06, 'sine', 0.01), 120); }
+    }
   }
 }
 
