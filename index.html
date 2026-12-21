@@ -1128,8 +1128,15 @@ function openHelp() {
     <p><b style="color:var(--gold);">矿洞</b>：共 3 层，越深星辉矿越多、怪物越强；每 5 天是集市日，收购价 ×1.5。</p>
     <p style="margin-top:10px;color:var(--gold);">成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
     ${achRows}
-    <div class="row"><button class="btn" data-close="1">知道了</button></div>`,
-    e => { if (e.target.closest('button')) closePanels(); });
+    <div class="row"><button class="btn" data-close="1">知道了</button>
+    <button class="btn ghost" data-reset="1">🗑 重开新局（清空存档）</button></div>`,
+    e => {
+      if (e.target.closest('button[data-reset]')) {
+        if (confirm('确定清空存档重新开始吗？')) { localStorage.removeItem('sowbyday'); location.reload(); }
+        return;
+      }
+      if (e.target.closest('button')) closePanels();
+    });
 }
 function placeBuild(kind) {
   const b = BUILDS[kind];
