@@ -177,7 +177,7 @@ const G = {
   prices: {}, order: null, orderDone: false, hearts: { qinghe: 0, laotie: 0, aying: 0 },
   talked: {}, gifted: {}, tools: { canBig: false, sword2: false },
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 2.5,  // 每分钟真实 0.4s
-  pause: false, dayStart: performance.now(),
+  pause: false, dayStart: performance.now(), fade: 0,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -469,8 +469,9 @@ function interact() {
     const npc = NPCS[id];
     if (Math.abs(npc.x + 8 - (P.x + 8)) < 20 && Math.abs(npc.y + 12 - (P.y + 12)) < 22) { talk(id); return; }
   }
-  /* 睡觉（自家门/床边） */
-  if (t === TL.PATH && f.y === 7 && f.x === 19) { sleep(); return; }
+  /* 睡觉（自家门前，面向门） */
+  const onDoor = (f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6);
+  if (onDoor) { sleep(); return; }
 
   if (G.mode !== 'surface') { toast('这里没有可交互的东西'); return; }
   if (t !== TL.GRASS && t !== TL.SOIL && t !== TL.SOILWET && t !== TL.PATH) return;
@@ -557,6 +558,7 @@ function transferMap() {
     toast('回到地面');
   }
   sfx('door');
+  G.fade = 0.45;
   rebuildActiveMobs();
 }
 function rebuildActiveMobs() {
@@ -738,6 +740,7 @@ function nearestNpcId() {
 
 /* ---------------- 商店 ---------------- */
 function openShop(id) {
+  curShopId = id;
   const seller = NPCS[id];
   const rows = [];
   const seedRows = [
@@ -771,6 +774,7 @@ function openShop(id) {
   html += `<div class="row"><button class="btn" data-close="1">离开</button></div>`;
   showPanel('🛒 ' + seller.name + '的商店', html, onShopClick);
 }
+let curShopId = 'qinghe';
 function onShopClick(e) {
   const el = e.target.closest('button');
   if (!el) return;
@@ -788,7 +792,7 @@ function onShopClick(e) {
     const it = el.dataset.sell;
     invTake(it, 1); G.coins += G.prices[it];
     sfx('coin');
-    openShop(it === 'radSeed' ? 'qinghe' : nearestShopId());
+    openShop(curShopId || 'qinghe');
     return;
   }
   if (el.dataset.smelt) {
@@ -1471,6 +1475,21 @@ function render() {
     }
     ctx.drawImage(lightCv, 0, 0);
   }
+  /* 夜空星光 */
+  if (dark > 0.3) {
+    for (let i = 0; i < 26; i++) {
+      const sx = (i * 97 + 31) % VW, sy = (i * 53 + 17) % (VH - 40);
+      const tw = 0.25 + 0.55 * Math.abs(Math.sin(waterT * 1.4 + i * 1.7));
+      ctx.fillStyle = 'rgba(220,230,255,' + tw.toFixed(2) + ')';
+      ctx.fillRect(sx, sy, 1, 1);
+      if (i % 5 === 0) ctx.fillRect(sx + 1, sy - 1, 1, 1);
+    }
+  }
+  /* 转场渐隐 */
+  if (G.fade > 0) {
+    ctx.fillStyle = 'rgba(5,8,16,' + Math.min(1, G.fade * 2.5).toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
 }
 const lightCv = document.createElement('canvas');
 
@@ -1511,6 +1530,7 @@ function update(dt) {
   P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
   if (swingT > 0) swingT -= dt;
   if (shakeT > 0) shakeT -= dt;
+  if (G.fade > 0) G.fade -= dt;
   waterT += dt;
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
@@ -1553,7 +1573,7 @@ function updateHint() {
         const n = NPCS[id];
         if (Math.abs(n.x + 8 - (P.x + 8)) < 20 && Math.abs(n.y + 12 - (P.y + 12)) < 22) { txt = 'E：和 ' + n.name + ' 说话'; break; }
       }
-      if (!txt && t === TL.PATH && f.y === 7 && f.x === 19) txt = 'E：睡觉（下一天）';
+      if (!txt && ((f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6))) txt = 'E：睡觉（下一天）';
     }
   }
   if (txt !== hintTxt) {
@@ -1651,6 +1671,13 @@ function runSelfTest() {
     invAdd('wood', 12); invAdd('ingot', 3); invAdd('stardust', 3);
     tryRepairLamp();
     m += ' WIN=' + (G.won ? 'OK' : 'FAIL');
+    /* 睡觉门判定 */
+    G.minute = 20 * 60;
+    const day0 = G.day;
+    P.x = 19 * T; P.y = 6 * T + 8; P.dir = 1;
+    G.mode = 'surface';
+    interact();
+    m += ' SLEEP=' + (G.day === day0 + 1 ? 'OK' : 'FAIL');
     /* 渲染非空 */
     render();
     const d = ctx.getImageData(0, 0, VW, VH).data;

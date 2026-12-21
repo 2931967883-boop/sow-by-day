@@ -1,2 +1,2 @@
-[20976:8356:1222/012646.762:ERROR:components\edge_auth\edge_auth_errors.cc:561] EDGE_IDENTITY: Image Fetch FAILED: Error: Primary Error: kAccountImageFetchFailure, Secondary Error: kUnspecified, Platform error: 0, Error string: [empty]
+[7364:19876:1222/013139.103:ERROR:components\edge_auth\edge_auth_errors.cc:561] EDGE_IDENTITY: Image Fetch FAILED: Error: Primary Error: kAccountImageFetchFailure, Secondary Error: kUnspecified, Platform error: 0, Error string: [empty]
 
