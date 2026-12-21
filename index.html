@@ -1412,7 +1412,8 @@ function openShop(id) {
     const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
     const sellPrice = Math.round(G.prices[it] * priceMul);
     const ic = ICONS[it];
-    html += `<div class="shoprow"><span class="nm">${ic ? `<img src="${ic.toDataURL()}" width="18" height="18" style="image-rendering:pixelated;vertical-align:middle;">` : ''} ${ITEMS[it].name} ×${invGet(it)}</span>
+    const trend = G.prices[it] > ITEMS[it].base * 1.05 ? '📈' : G.prices[it] < ITEMS[it].base * 0.95 ? '📉' : '➖';
+    html += `<div class="shoprow"><span class="nm">${ic ? `<img src="${ic.toDataURL()}" width="18" height="18" style="image-rendering:pixelated;vertical-align:middle;">` : ''} ${ITEMS[it].name} ×${invGet(it)} <span class="pr">${trend} 今日 ${sellPrice} 金</span></span>
       <button class="btn ghost" data-sell="${it}">卖1</button>
       <button class="btn ghost" data-sellall="${it}">全卖（${sellPrice * invGet(it)} 金）</button></div>`;
   }
@@ -2696,6 +2697,18 @@ function render() {
   /* 季节氛围粒子：冬季飘雪 / 秋季落叶 */
   const seas = G.season || 0;
   if (G.mode === 'surface' && !G.raining) {
+    /* 星灯「永恒」：夜空萤火虫 */
+    if ((LAMP.lv || 0) >= 4 && darkness() > 0.2) {
+      ctx.fillStyle = 'rgba(255,240,150,.8)';
+      for (let i = 0; i < 12; i++) {
+        const fx = (Math.sin(waterT * 0.8 + i * 2.4) * 0.5 + 0.5) * VW;
+        const fy = (Math.sin(waterT * 0.6 + i * 1.7) * 0.5 + 0.5) * VH * 0.7 + 20;
+        const tw = 0.5 + 0.5 * Math.sin(waterT * 4 + i * 3);
+        ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+        ctx.globalAlpha = tw;
+      }
+      ctx.globalAlpha = 1;
+    }
     if (seas === 3) {
       ctx.fillStyle = 'rgba(235,242,250,.6)';
       for (let i = 0; i < 30; i++) {
