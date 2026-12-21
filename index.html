@@ -658,6 +658,7 @@ function spendEnergy(n) {
 function hurtPlayer(dmg, fromX, fromY) {
   G.hp -= dmg;
   P.hitT = 0.3;
+  G.hurtFlash = 0.3;
   shake(3);
   floatText(P.x, P.y - 8, '-' + dmg, '#ff6b57');
   sfx('hurt');
@@ -929,6 +930,7 @@ function nextDay(fainted) {
       if (tileAt(map, x, y) === TL.SOIL) setTile(map, x, y, TL.SOILWET);
     }
     evtMsg = '🌧 昨夜下雨，田地都浇透了！';
+    G.raining = true;
   } else if (evtRoll < 0.2) {
     const seeds = ['radSeed', 'tomSeed', 'berSeed'];
     const g = seeds[Math.floor(rnd() * seeds.length)];
@@ -938,6 +940,7 @@ function nextDay(fainted) {
     invAdd('stardust', 1);
     evtMsg = '🌠 昨夜有流星雨，捡到 1 个星屑！';
   }
+  if (evtRoll >= 0.12) G.raining = false;
   if (evtMsg) toast(evtMsg);
   G.lastEvent = evtMsg;
   /* 洒水器 */
@@ -1922,6 +1925,24 @@ function render() {
     ctx.font = 'bold 11px monospace';
     ctx.fillText('🎣 指针进金色区间按 E！', bx - 10, by - 8);
   }
+  /* 雨天雨丝 */
+  if (G.raining && G.mode === 'surface') {
+    ctx.strokeStyle = 'rgba(160,200,255,.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 34; i++) {
+      const rx = ((i * 61 + Math.floor(waterT * 90)) % (VW + 40)) - 20;
+      const ry = ((i * 37 + Math.floor(waterT * 160)) % (VH + 40)) - 20;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 3, ry + 8);
+    }
+    ctx.stroke();
+  }
+  /* 受击红闪 */
+  if (G.hurtFlash > 0) {
+    ctx.fillStyle = 'rgba(200,40,40,' + Math.min(0.35, G.hurtFlash).toFixed(2) + ')';
+    ctx.fillRect(0, 0, VW, VH);
+  }
 }
 const lightCv = document.createElement('canvas');
 
@@ -1971,6 +1992,7 @@ function update(dt) {
   if (swingT > 0) swingT -= dt;
   if (shakeT > 0) shakeT -= dt;
   if (G.fade > 0) G.fade -= dt;
+  if (G.hurtFlash > 0) G.hurtFlash -= dt;
   waterT += dt;
   for (const o of curObjs()) if (o.wobble) o.wobble -= dt;
   updateMobs(dt);
