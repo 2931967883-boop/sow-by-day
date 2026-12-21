@@ -2584,6 +2584,7 @@ function render() {
       G.meteorT = 0.9;
       G.meteorX = 60 + Math.random() * (VW - 140);
       G.meteorY = 10 + Math.random() * 70;
+      tone(1400, 0.3, 'sine', 0.02, 700);   // 流星咻声
     }
     if (G.meteorT > 0) {
       G.meteorT -= 0.016;
