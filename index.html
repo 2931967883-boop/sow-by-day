@@ -2296,10 +2296,25 @@ function runSelfTest() {
       objs.length = 0; genSurface();
       const coinCurve = [];
       for (let d = 0; d < 30; d++) {
+        /* 收获成熟作物 */
+        for (let i = 0; i < 4; i++) {
+          const c = cropAt(12 + i, 22);
+          if (c && c.stage >= CROPS[c.seed].stages - 1) {
+            invAdd(CROPS[c.seed].item, c.yield || 1);
+            removeCrop(c);
+          }
+        }
+        /* 交付订单（主要收入来源） */
+        const o = G.order;
+        if (o && !G.orderDone && invGet(o.item) >= o.need) {
+          invTake(o.item, o.need);
+          G.coins += Math.round(G.prices[o.item] * o.need * 1.5) + 20;
+          G.orderDone = true;
+        }
         ['radish', 'tomato', 'berry', 'fish'].forEach(it => {
           if (invGet(it) > 0) { G.coins += G.prices[it] * invGet(it); G.inv[it] = 0; }
         });
-        while (invGet('radSeed') < 4 && G.coins >= G.prices['radSeed']) {
+        while (invGet('radSeed') < 4 && G.coins >= G.prices['radSeed'] + 20 && G.prices['radSeed'] <= 6) {
           G.coins -= G.prices['radSeed']; invAdd('radSeed', 1);
         }
         for (let i = 0; i < 4; i++) {
