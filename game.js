@@ -1400,6 +1400,7 @@ function save() {
       hearts: G.hearts, tools: G.tools, prices: G.prices, order: G.order, orderDone: G.orderDone,
       won: G.won, discount: G.discount, lamp: LAMP.repaired,
       ach: G.ach, orderCount: G.orderCount, buildCount: G.buildCount,
+      dayStats: G.dayStats,
       npcGifts: { qinghe: NPCS.qinghe.heartGiven, laotie: NPCS.laotie.heartGiven, aying: NPCS.aying.heartGiven },
       crops: objs.filter(o => o.type === 'crop').map(o => ({ x: o.x, y: o.y, seed: o.seed, stage: o.stage, watered: o.watered, yield: o.yield })),
       built: objs.filter(o => o.built).map(o => ({ x: o.x, y: o.y, kind: o.kind })),
@@ -1414,7 +1415,8 @@ function load() {
     Object.assign(G, { day: s.day, minute: s.minute, energy: s.energy, hp: s.hp, coins: s.coins,
       inv: s.inv, hearts: s.hearts, tools: s.tools, prices: s.prices, order: s.order,
       orderDone: s.orderDone, won: s.won, discount: s.discount,
-      ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0 });
+      ach: s.ach || {}, orderCount: s.orderCount || 0, buildCount: s.buildCount || 0,
+      dayStats: s.dayStats || { harvested: 0, earned: 0 } });
     LAMP.repaired = s.lamp;
     NPCS.qinghe.heartGiven = s.npcGifts.qinghe; NPCS.laotie.heartGiven = s.npcGifts.laotie; NPCS.aying.heartGiven = s.npcGifts.aying;
     if (s.npcGifts.aying) G.maxEnergy = 120;
