@@ -354,7 +354,7 @@ const G = {
   selected: 'radSeed', mode: 'surface', won: false, timeSpeed: 4,  // 每分钟真实 0.25s
   pause: false, dayStart: performance.now(), fade: 0, caveLevel: 1,
   state: 'title',   // title | play
-  actT: 0, actType: null,
+  actT: 0, actType: null, hitstop: 0,
 };
 function invAdd(id, n) { G.inv[id] = (G.inv[id] || 0) + n; }
 function invGet(id) { return G.inv[id] || 0; }
@@ -618,7 +618,7 @@ const P = {
   x: 20 * T, y: 9 * T, dir: 0,   // 0下 1上 2左 3右
   walkT: 0, moving: false, atkCd: 0, hitT: 0,
   vx: 0, vy: 0, spawnSurface: { x: 20 * T, y: 9 * T }, spawnCave: { x: 3 * T + 4, y: 3 * T - 4 },
-  idleT: 0, blinkT: 4,
+  idleT: 0, blinkT: 4, stepT: 0,
 };
 
 /* ---------------- 输入 ---------------- */
@@ -716,8 +716,7 @@ function solidAt(x, y) {
   return false;
 }
 function tryMove(dx, dy) {
-  const spd = 2.1;
-  let nx = P.x + dx * spd, ny = P.y + dy * spd;
+  let nx = P.x + dx, ny = P.y + dy;
   if (!solidAt(nx + 5, ny + 8) && !solidAt(nx + 10, ny + 8) && !solidAt(nx + 5, ny + 14)) {
     P.x = nx;
   }
@@ -945,6 +944,7 @@ function attack() {
   for (const m of mobsActive) {
     if (Math.abs(m.x - cx) < 16 && Math.abs(m.y - cy) < 16) {
       m.hp -= dmg;
+      G.hitstop = 0.05;
       m.hitT = 0.2;
       m.x += ox * 6; m.y += oy * 6;
       floatText(m.x, m.y - 6, '-' + dmg, '#ffffff');
@@ -1381,6 +1381,7 @@ function sfx(name) {
     eat:    () => tone(300, 0.08, 'triangle', 0.05, 200),
     build:  () => { tone(160, 0.1, 'square', 0.06); setTimeout(() => tone(200, 0.1, 'square', 0.05), 90); },
     win:    () => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.06), i * 140)); },
+    ui:     () => tone(660, 0.05, 'square', 0.03),
   };
   (s[name] || (() => {}))();
 }
@@ -1603,6 +1604,7 @@ function updateHud() {
 
 /* ---------------- 对话框 / 面板 ---------------- */
 function showDialog(who, text, buttons) {
+  sfx('ui');
   const d = document.getElementById('dialog');
   d.style.display = 'block';
   d.innerHTML = `<div class="who">${who}</div><div>${text}</div>
@@ -1615,6 +1617,7 @@ function showDialog(who, text, buttons) {
 }
 function closeDialog() { document.getElementById('dialog').style.display = 'none'; G.pause = false; }
 function showPanel(title, html, onClick) {
+  sfx('ui');
   const ovl = document.getElementById('ovl');
   document.getElementById('panel').innerHTML = `<h2>${title}</h2>` + html;
   ovl.classList.add('on');
@@ -1622,6 +1625,7 @@ function showPanel(title, html, onClick) {
   G.pause = true;
 }
 function closePanels() {
+  sfx('ui');
   document.getElementById('ovl').classList.remove('on');
   closeDialog();
   G.pause = false;
@@ -1721,10 +1725,24 @@ function tileCanvas(type, variant, frame) {
       break;
     case TL.CAVEFLOOR:
       dot(8, '#333843'); dot(4, '#454b58');
+      if (variant === 2) {
+        c.fillStyle = 'rgba(95,214,232,.5)';
+        c.fillRect(3, 5, 1, 1); c.fillRect(12, 10, 1, 1);
+      }
       break;
     case TL.CAVEWALL:
       c.fillStyle = '#4a5160'; c.fillRect(0, 0, T, 2);
       dot(8, '#232830'); dot(4, '#3a4250');
+      if (variant === 1) {
+        c.fillStyle = 'rgba(90,150,80,.4)';
+        c.fillRect(2, 6, 3, 2); c.fillRect(9, 10, 4, 2);
+      }
+      if (variant === 2) {
+        c.fillStyle = '#3a4250';
+        c.fillRect(3, 2, 2, 4); c.fillRect(11, 2, 2, 6);
+        c.fillStyle = '#6a7488';
+        c.fillRect(3, 2, 1, 2); c.fillRect(11, 2, 1, 2);
+      }
       break;
     case TL.MINE:
       c.fillStyle = '#242836'; c.fillRect(0, 0, T, T);
@@ -1929,6 +1947,22 @@ function render() {
     ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 7);
     ctx.fillStyle = hm.shop ? '#a47148' : '#96582f';
     ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 2);
+    /* 窗户 */
+    ctx.fillStyle = '#ffe9b0';
+    ctx.fillRect(rx + 8, ry + 8, 6, 5);
+    ctx.fillRect(rx + 36, ry + 8, 6, 5);
+    ctx.fillStyle = '#8a5a3b';
+    ctx.fillRect(rx + 10, ry + 10, 2, 5); ctx.fillRect(rx + 38, ry + 10, 2, 5);
+    /* 烟囱（冒烟动画） */
+    if (!hm.shop) {
+      ctx.fillStyle = '#5a6472';
+      ctx.fillRect(rx + 34, ry - 14, 6, 8);
+      const smokeT = Math.sin(waterT * 1.5 + rx) * 2;
+      ctx.fillStyle = 'rgba(220,225,235,.35)';
+      ctx.fillRect(rx + 35, ry - 18 + smokeT, 3, 3);
+      ctx.fillStyle = 'rgba(220,225,235,.22)';
+      ctx.fillRect(rx + 36, ry - 24 + smokeT * 2, 2, 2);
+    }
     if (hm.shop) {
       ctx.fillStyle = '#ffd27f';
       ctx.fillRect(rx + 20, ry - 8, 12, 8);
@@ -1936,6 +1970,11 @@ function render() {
     }
     ctx.fillStyle = '#5a3a22';
     ctx.fillRect(rx + 20, ry + T, 8, 2);   // 门
+    /* 屋顶积雪（冬季） */
+    if ((G.season || 0) === 3) {
+      ctx.fillStyle = '#e8eef7';
+      ctx.fillRect(rx - 2, ry - 6, hm.w * T + 4, 3);
+    }
   }
 
   /* 对象按 y 排序绘制 */
@@ -2155,6 +2194,11 @@ function update(dt) {
     updateHud();
     return;
   }
+  /* 命中停顿（hitstop）：打击感的关键帧冻结 */
+  if (G.hitstop > 0) {
+    G.hitstop -= dt;
+    return;
+  }
   /* 钓鱼小游戏：指针往返，冻结世界 */
   if (G.fishing && G.fishing.active) {
     const f = G.fishing;
@@ -2178,11 +2222,26 @@ function update(dt) {
   P.moving = dx !== 0 || dy !== 0;
   if (P.moving) {
     const l = Math.hypot(dx, dy);
-    tryMove(dx / l, dy / l);
+    const spd = 2.1;
+    const tvx = dx / l * spd, tvy = dy / l * spd;
+    const k = Math.min(1, dt * 14);            // 加速
+    P.vx += (tvx - P.vx) * k;
+    P.vy += (tvy - P.vy) * k;
     if (Math.abs(dx) > Math.abs(dy)) P.dir = dx > 0 ? 3 : 2;
     else if (dy !== 0) P.dir = dy > 0 ? 0 : 1;
     P.walkT += dt;
+    /* 脚步声 */
+    P.stepT -= dt;
+    if (P.stepT <= 0) {
+      P.stepT = 0.33;
+      if (G.mode === 'surface' && !MUTED) tone(95 + rnd() * 30, 0.05, 'triangle', 0.016);
+    }
+  } else {
+    const k2 = Math.min(1, dt * 18);           // 减速
+    P.vx += (0 - P.vx) * k2;
+    P.vy += (0 - P.vy) * k2;
   }
+  tryMove(P.vx * dt * 60, P.vy * dt * 60);
   /* 交互距离提示 */
   updateHint();
   P.atkCd -= dt; if (P.hitT > 0) P.hitT -= dt;
