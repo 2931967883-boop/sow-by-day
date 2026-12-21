@@ -675,11 +675,28 @@ addEventListener('keydown', e => {
   }
   if (k === 'KeyJ' || k === 'Space') { e.preventDefault(); attack(); }
   if (k === 'Escape') {
-    if (G.fishing && G.fishing.active) { G.fishing.active = false; toast('收竿了'); }
-    closePanels();
+    if (G.fishing && G.fishing.active) { G.fishing.active = false; toast('收竿了'); return; }
+    if (G.pause) { closePanels(); return; }
+    if (G.state === 'play') openPause();
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+function openPause() {
+  showPanel('⏸ 暂停', `
+    <p style="color:var(--dim);">第 ${G.day} 天 · ${seasonPal().icon} ${seasonPal().name}季${G.festival ? ' · 🎪 集市日' : ''}</p>
+    <div class="row"><button class="btn" data-continue="1">▶ 继续游戏</button></div>
+    <div class="row"><button class="btn ghost" data-help="1">📖 帮助</button>
+    <button class="btn ghost" data-mute="1">${MUTED ? '🔇 取消静音' : '🔊 静音'}</button></div>
+    <div class="row"><button class="btn ghost danger" data-reset="1">🗑 重开新局</button></div>`,
+    e => {
+      const el = e.target.closest('button');
+      if (!el) return;
+      if (el.dataset.continue) { closePanels(); return; }
+      if (el.dataset.help) { openHelp(); return; }
+      if (el.dataset.mute) { MUTED = !MUTED; openPause(); return; }
+      if (el.dataset.reset) { if (confirm('确定清空存档并重开新局？')) { localStorage.removeItem('sowbyday'); location.reload(); } return; }
+    });
+}
 function startGame() {
   if (G.state === 'play') return;
   G.state = 'play';
@@ -719,11 +736,12 @@ document.querySelectorAll('#touch button').forEach(b => {
     }
     else if (k === 'build') openBuild();
     else if (k === 'help') openHelp();
+    else if (k === 'pause') openPause();
     else keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = true;
   });
   b.addEventListener('pointerup', () => {
     const k = b.dataset.k;
-    if (k === 'act' || k === 'atk' || k === 'seed' || k === 'build' || k === 'help') return;
+    if (k === 'act' || k === 'atk' || k === 'seed' || k === 'build' || k === 'help' || k === 'pause') return;
     keys['Arrow' + k[0].toUpperCase() + k.slice(1)] = false;
   });
 });
