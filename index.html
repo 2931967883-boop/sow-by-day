@@ -639,6 +639,7 @@ function updateNpcs(dt) {
   const night = G.minute >= 19 * 60 || G.minute < 5 * 60;
   for (const id in NPCS) {
     const n = NPCS[id];
+    if (n.bounce) n.bounce = Math.max(0, n.bounce - dt);
     n.wanderT -= dt;
     if (night) {
       n.tx = n.baseX; n.ty = n.baseY;
@@ -1193,6 +1194,7 @@ function applyHeartGift(id) {
   if (id === 'qinghe') { toast('青禾：以后种子给你打 8 折！'); G.discount = true; }
   if (id === 'laotie') { invAdd('ingot', 2); toast('老铁：这两块铜锭拿去修灯！'); }
   if (id === 'aying') { applyLampBuff(); G.energy = G.maxEnergy; toast('阿萤：星羽坠给你，体力上限 +20！'); }
+  NPCS[id].bounce = 0.4;
   sfx('gift');
   if (Object.values(G.hearts).every(h => h >= 5)) unlock('full_hearts');
 }
@@ -1205,6 +1207,7 @@ function openGift(id) {
     giftables.map(it => [ITEMS[it].name + ' ×' + invGet(it), () => {
       invTake(it, 1);
       if (G.hearts[target] < 5) G.hearts[target]++;
+      npc.bounce = 0.4;
       floatText(npc.x + 8, npc.y - 6, '♥ +1', '#ff6b8a');
       sfx('gift');
       showDialog(npc.name, '「谢谢你！这个我很喜欢。」', [['好的', closeDialog]]);
@@ -1307,7 +1310,7 @@ const BUILDS = {
   flower:    { name: '花坛', cost: { wood: 1 }, w: 1, h: 1 },
   lamp:      { name: '灯柱', cost: { wood: 3, stardust: 1 }, w: 1, h: 1, light: true },
   sprinkler: { name: '洒水器', cost: { ingot: 2 }, w: 1, h: 1 },
-  oven:      { name: '石炉',   cost: { stone: 5, wood: 5 }, w: 1, h: 1 },
+  oven:      { name: '石炉',   cost: { stone: 5, wood: 5 }, w: 1, h: 1, solid: true },
 };
 function openBuild() {
   if (G.mode !== 'surface') { toast('只能在地面建造'); return; }
@@ -1413,7 +1416,7 @@ function tryRepairLamp() {
   showPanel('⭐ 归星灯修复完成！',
     `<p>你用了 <b>${G.day}</b> 天，重新点亮了山谷的夜灯。</p>
      <p>金币 ${G.coins} ｜ 好感总计 ${Object.values(G.hearts).reduce((a, b) => a + b, 0)}/15 ｜ 库存 ${Object.values(G.inv).reduce((a, b) => a + b, 0)} 件</p>
-     <p style="color:var(--dim);">成就 ${Object.values(G.ach).filter(Boolean).length}/13 已解锁</p>
+     <p style="color:var(--dim);">成就 ${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length} 已解锁</p>
      <p style="color:var(--dim);">可以继续经营下去（挑战更快通关），或刷新页面重开一局。</p>
      <div class="row"><button class="btn" data-close="1">继续游玩</button></div>`,
     e => { if (e.target.closest('button')) closePanels(); });
@@ -2171,7 +2174,8 @@ function render() {
     ents.push({ y: n.y + 12, draw: () => {
       drawShadow(n.x + 8, n.y + 14);
       const bob = Math.round(Math.sin(waterT * 2.2 + n.x) * 1);
-      drawChar(n.spr, n.x, n.y + bob, 0, (G.day + id.length) % 2, false, false);
+      const bounce = n.bounce ? Math.sin((0.4 - n.bounce) / 0.4 * Math.PI) * -4 : 0;
+      drawChar(n.spr, n.x, n.y + bob + bounce, 0, (G.day + id.length) % 2, false, false);
     } });
   }
   for (const mb of mobsActive) {
@@ -2218,13 +2222,19 @@ function render() {
     drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving, blink);
     ctx.restore();
     if (swingT > 0) {
-      ctx.strokeStyle = 'rgba(255,255,255,.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
       const cx = P.x + 8, cy = P.y + 10;
       const a = P.dir === 0 ? Math.PI / 2 : P.dir === 1 ? -Math.PI / 2 : P.dir === 2 ? Math.PI : 0;
-      ctx.arc(cx, cy, 13, a - 0.9, a + 0.9);
-      ctx.stroke();
+      const p = 1 - swingT / 0.15;
+      for (let g = 0; g < 3; g++) {
+        const ang = a - 0.9 + p * 1.8 + g * 0.22;
+        ctx.save();
+        ctx.globalAlpha = 0.9 - g * 0.3;
+        ctx.translate(cx + Math.cos(ang) * 13, cy + Math.sin(ang) * 13);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.drawImage(P_SWORD, -4, -8);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
     /* 工具动作动画 */
     if (G.actT > 0 && G.actType && G.actType !== 'sword') {
@@ -2319,6 +2329,15 @@ function render() {
     ctx.fillStyle = '#cdd6e6';
     ctx.font = 'bold 11px monospace';
     ctx.fillText('🎣 指针进金色区间按 E！', bx - 10, by - 8);
+    /* 水面涟漪 */
+    const f2 = facingTile();
+    const rx = f2.x * T + 8 - camX, ry = f2.y * T + 10 - camY;
+    const rp = (waterT * 26) % 22;
+    ctx.strokeStyle = 'rgba(200,230,255,' + (0.5 - rp * 0.02).toFixed(2) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, rp, rp * 0.4, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
   /* 雨天雨丝 */
   if (G.raining && G.mode === 'surface') {
