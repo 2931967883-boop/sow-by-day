@@ -764,6 +764,7 @@ function interact() {
       G.dayStats.harvested += crop.yield || 1;
       removeCrop(crop);
       unlock('first_harvest');
+      G.actT = 0.4; G.actType = 'pick';   // 收获弯腰动作
       floatText(f.x * T + 8, f.y * T + 4, '+' + ITEMS[item].name + '×' + (crop.yield || 1), '#8be08b');
       particles(f.x * T + 8, f.y * T + 8, '#8be08b', 8);
       /* 收获连击音：连续收获音调渐升 */
@@ -1187,8 +1188,8 @@ function openShop(id) {
   if (id === 'qinghe') {
     for (const [it, nm] of seedRows) {
       const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
-      html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
-        <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
+    html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
+      <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
     }
   }
   if (id === 'laotie') {
@@ -1206,7 +1207,8 @@ function openShop(id) {
     if (!invGet(it)) continue;
     const priceMul = (G.festival ? 1.5 : 1) * ((LAMP.lv || 1) >= 3 ? 1.1 : 1);
     const sellPrice = Math.round(G.prices[it] * priceMul);
-    html += `<div class="shoprow"><span class="nm">${ITEMS[it].name} ×${invGet(it)}</span>
+    const ic = ICONS[it];
+    html += `<div class="shoprow"><span class="nm">${ic ? `<img src="${ic.toDataURL()}" width="18" height="18" style="image-rendering:pixelated;vertical-align:middle;">` : ''} ${ITEMS[it].name} ×${invGet(it)}</span>
       <button class="btn ghost" data-sell="${it}">卖1</button>
       <button class="btn ghost" data-sellall="${it}">全卖（${sellPrice * invGet(it)} 金）</button></div>`;
   }
@@ -2244,6 +2246,11 @@ function render() {
     const blink = P.blinkT < 0;
     ctx.save();
     ctx.translate(0, bob);
+    if (G.actType === 'pick' && G.actT > 0) {
+      /* 弯腰收获：下蹲压缩 */
+      ctx.translate(0, 5);
+      ctx.scale(1, 0.7);
+    }
     drawChar(P_PLAYER, P.x, P.y, P.dir, P.walkT, P.moving, blink);
     ctx.restore();
     if (swingT > 0) {
@@ -2265,6 +2272,9 @@ function render() {
     if (G.actT > 0 && G.actType && G.actType !== 'sword') {
       const total = G.actType === 'plant' ? 0.25 : 0.32;
       const p = 1 - G.actT / total;
+      if (G.actType === 'pick') {
+        /* 弯腰动作已在角色渲染中处理 */
+      }
       const spr = G.actType === 'hoe' ? P_HOE : G.actType === 'can' ? P_CAN : null;
       if (spr) {
         ctx.globalAlpha = Math.min(1, G.actT / 0.1);
