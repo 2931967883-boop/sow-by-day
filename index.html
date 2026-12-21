@@ -758,8 +758,8 @@ function startFishing() {
 function attemptFishing() {
   const f = G.fishing;
   if (!f || !f.active) return;
+  if (!spendEnergy(1)) { f.active = false; return; }
   f.active = false;
-  spendEnergy(1);
   if (Math.abs(f.pos - 0.5) <= 0.16) {
     invAdd('fish', 1);
     unlock('fisher');
@@ -907,6 +907,7 @@ function nextDay(fainted) {
   G.minute = 6 * 60;
   G.energy = G.maxEnergy;
   G.hp = G.maxHp;
+  G.warned = false;
   /* 作物成长 */
   for (const o of objs) {
     if (o.type === 'crop') {
@@ -1971,6 +1972,10 @@ function update(dt) {
   }
   /* 时间 */
   G.minute += dt * G.timeSpeed;
+  if (G.minute >= 25 * 60 && !G.warned && G.mode === 'surface') {
+    G.warned = true;
+    toast('🌙 凌晨 1 点！2 点前不回家就会晕倒');
+  }
   if (G.minute >= 26 * 60) { faint(); return; }
   /* 移动 */
   let dx = 0, dy = 0;
