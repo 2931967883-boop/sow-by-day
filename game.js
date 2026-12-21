@@ -1530,6 +1530,7 @@ function openHelp() {
     <p><b>昼夜节奏</b>：白天进矿洞怪物少而弱，夜里更险；第 2 层岩蛛、第 3 层幽影、第 10 天起精英岩壳史莱姆。</p>
     <p><b>夜行工具</b>：建造菜单可做<b>火把</b>（木材×2，手持照明 60 秒）；ESC 打开暂停菜单（继续/帮助/音量/重开）。</p>
     <p><b style="color:var(--gold);">长期目标</b>：修复归星灯后还可继续升级（星火→星辉→永恒），每级永久增强；造「石炉」可把作物和鱼做成料理。</p>
+    <p><b>通关后每日挑战</b>：每天随机一个（钓 3 鱼/挖 5 矿/赚 100 金/烹饪 2 道/送礼 2 次），完成奖励星屑 ×1。</p>
     <p style="margin-top:8px;border-top:2px solid #33405f;padding-top:8px;"><b style="color:var(--gold);">生涯统计</b>：
       收获作物 ${G.totalHarvested || 0} ｜ 钓鱼 ${G.fishCount || 0} 条 ｜ 烹饪 ${G.cookCount || 0} 道 ｜ 击杀 ${G.killCount || 0} 只 ｜ 累计收入 ${G.totalEarned || 0} 金 ｜ 已度过 ${G.day} 天</p>
     <p style="margin-top:10px;color:var(--gold);border-top:2px solid #33405f;padding-top:8px;">🏆 成就（${Object.values(G.ach).filter(Boolean).length}/${Object.keys(ACH).length}）：</p>
