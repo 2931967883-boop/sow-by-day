@@ -536,10 +536,24 @@ function updateNpcs(dt) {
   for (const id in NPCS) {
     const n = NPCS[id];
     if (n.bounce) n.bounce = Math.max(0, n.bounce - dt);
-    n.wanderT -= dt;
     if (night) {
-      n.tx = n.baseX; n.ty = n.baseY;
-    } else if (n.wanderT <= 0) {
+      /* 夜里回屋：走到自家门内并淡出 */
+      const home = NPCS[id].homeDoor || (NPCS[id].homeDoor = { x: n.baseX + 8, y: n.baseY + 4 });
+      const d2 = Math.hypot(home.x - n.x, home.y - n.y);
+      if (d2 > 4) {
+        n.moving = true;
+        n.x += (home.x - n.x) / d2 * Math.min(1.4, d2 * 0.5 * dt * 8);
+        n.y += (home.y - n.y) / d2 * Math.min(1.4, d2 * 0.5 * dt * 8);
+        n.walkT = (n.walkT || 0) + dt;
+      } else {
+        n.moving = false;
+        n.hidden = true;
+      }
+      continue;
+    }
+    n.hidden = false;
+    n.wanderT -= dt;
+    if (n.wanderT <= 0) {
       n.wanderT = 2.5 + rnd() * 3;
       n.tx = n.baseX + (rnd() * 2 - 1) * 20;
       n.ty = n.baseY + (rnd() * 2 - 1) * 8;
@@ -744,6 +758,7 @@ function interact() {
   /* NPC */
   for (const id in NPCS) {
     const npc = NPCS[id];
+    if (npc.hidden) continue;
     if (Math.abs(npc.x + 8 - (P.x + 8)) < 20 && Math.abs(npc.y + 12 - (P.y + 12)) < 22) { talk(id); return; }
   }
   /* 睡觉（自家门前，面向门） */
@@ -973,6 +988,13 @@ function updateMobs(dt) {
     const dx = P.x - m.x, dy = P.y - m.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 140) continue;
+    if (!m.alerted && dist < 70) {
+      /* 察觉玩家：感叹号一闪 */
+      m.alerted = true;
+      m.alertT = 0.45;
+      floatText(m.x, m.y - 14, '!', '#ffd27f');
+    }
+    if (m.alertT > 0) { m.alertT -= dt; continue; }   // 察觉停顿（反应时间）
     const spd = m.type === 'bat' ? 1.6 : m.type === 'spider' ? 1.1 : m.type === 'brute' ? 0.62 : 0.9;
     if (dist > 13) {
       const nx = m.x + dx / dist * spd, ny = m.y + dy / dist * spd;
@@ -2225,6 +2247,7 @@ function render() {
   for (const id in NPCS) {
     const n = NPCS[id];
     if (G.mode !== 'surface') continue;
+    if (n.hidden) continue;                       // 夜间回家后不显示
     ents.push({ y: n.y + 12, draw: () => {
       drawShadow(n.x + 8, n.y + 14);
       const bob = Math.round(Math.sin(waterT * 2.2 + n.x) * 1);
@@ -2632,6 +2655,7 @@ function updateHint() {
     } else {
       for (const id in NPCS) {
         const n = NPCS[id];
+        if (n.hidden) continue;
         if (Math.abs(n.x + 8 - (P.x + 8)) < 20 && Math.abs(n.y + 12 - (P.y + 12)) < 22) { txt = 'E：和 ' + n.name + ' 说话'; break; }
       }
       if (!txt && ((f.x === 19 && f.y === 6) || (Math.floor(P.x / T) === 19 && Math.floor((P.y + 12) / T) === 6))) txt = 'E：睡觉（下一天）';
