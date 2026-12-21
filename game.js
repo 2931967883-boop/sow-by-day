@@ -375,7 +375,7 @@ function genCave(level = 1) {
     else if (roll < 0.55) type = 'bat';
     const hp = type === 'slime' ? 2 + level : type === 'bat' ? 2 + Math.floor(level / 2) : 6 + level;
     const dmg = type === 'slime' ? 1 + level : type === 'bat' ? 1 + Math.floor(level / 2) : 2 + level;
-    mobs.push({ x: x * T + 4, y: y * T + 4, type, hp, dmg, cd: 0, hitT: 0, dir: 1, t: r2() * 100, level });
+    mobs.push({ x: x * T + 4, y: y * T + 4, type, hp, hpMax: hp, dmg, cd: 0, hitT: 0, dir: 1, t: r2() * 100, level });
     mobCount++;
   }
 }
@@ -387,8 +387,9 @@ const mobs = [];     // 怪物
 let mobsActive = []; // 当前地图活跃怪物
 function addObj(o) { (G.mode === 'surface' ? objs : caveObjs).push(o); return o; }
 function addMob(x, y, type) {
-  mobs.push({ x, y, type, hp: type === 'slime' ? 3 : 2, dmg: type === 'slime' ? 2 : 1,
-    cd: 0, hitT: 0, dir: 1, t: rnd() * 100 });
+  const hp = type === 'slime' ? 3 : 2;
+  mobs.push({ x, y, type, hp, hpMax: hp, dmg: type === 'slime' ? 2 : 1,
+    cd: 0, hitT: 0, dir: 1, t: rnd() * 100, level: 1 });
 }
 function curObjs() { return G.mode === 'surface' ? objs : caveObjs; }
 function curMap() { return G.mode === 'surface' ? map : caves[(G.caveLevel || 1) - 1]; }
@@ -1538,6 +1539,15 @@ function drawObjSprite(o, c) {
     c.fillStyle = '#c9d2e0'; c.fillRect(ox + 4, oy + 4, 4, 3);
     c.fillStyle = '#5f6878'; c.fillRect(ox + 2, oy + 11, 12, 3);
   } else if (o.type === 'oreCopper' || o.type === 'oreStar') {
+    if (o.type === 'oreStar') {
+      /* 星辉矿夜光脉动 */
+      const pulse = 0.15 + 0.12 * Math.sin(waterT * 3 + o.x);
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = 'rgba(95,214,232,' + pulse.toFixed(2) + ')';
+      c.fillRect(ox - 2, oy - 2, 20, 20);
+      c.restore();
+    }
     c.fillStyle = '#5f6878';
     c.fillRect(ox + 2, oy + 6, 12, 8); c.fillRect(ox + 4, oy + 3, 8, 5);
     const col = o.type === 'oreCopper' ? '#e8913a' : '#5fd6e8';
@@ -1724,6 +1734,13 @@ function render() {
         ctx.restore();
       }
       if (mb.hitT > 0) { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(Math.round(mb.x - 7), Math.round(mb.y - 10), 14, 12); }
+      if (mb.hpMax && mb.hp < mb.hpMax) {
+        const bw = 16, bx = Math.round(mb.x - bw / 2), by = Math.round(mb.y - 14);
+        ctx.fillStyle = 'rgba(10,12,18,.8)';
+        ctx.fillRect(bx, by, bw, 3);
+        ctx.fillStyle = '#ff6b57';
+        ctx.fillRect(bx, by, Math.max(1, bw * mb.hp / mb.hpMax), 3);
+      }
     } });
   }
   ents.push({ y: P.y + 12, draw: () => {
