@@ -352,6 +352,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   const k = e.code;
+  if (G.pause && k !== 'Escape' && k !== 'KeyM') return;
   if (k === 'Digit1') { G.selected = 'radSeed'; renderHotbar(); }
   if (k === 'Digit2') { G.selected = 'tomSeed'; renderHotbar(); }
   if (k === 'Digit3') { G.selected = 'berSeed'; renderHotbar(); }
@@ -459,7 +460,8 @@ function interact() {
   const o = objAtFacing();
 
   /* 矿洞出入口 */
-  if (t === TL.MINE) { transferMap(); return; }
+  const pt = tileAt(m, Math.floor((P.x + 8) / T), Math.floor((P.y + 12) / T));
+  if (t === TL.MINE || pt === TL.MINE) { transferMap(); return; }
   /* 归星灯 */
   if (o && o.type === 'lamp') { tryRepairLamp(); return; }
   /* 树/石/矿 */
@@ -525,7 +527,6 @@ function removeCrop(c) {
 }
 
 /* ---------------- 砍树挖矿 ---------------- */
-let mineProg = null;
 function mineObj(o) {
   if (!spendEnergy(1)) return;
   o.hp -= 1;
@@ -636,12 +637,16 @@ function nextDay(fainted) {
   /* 作物成长 */
   for (const o of objs) {
     if (o.type === 'crop') {
-      if (o.watered) {
+      if (o.watered && o.stage < CROPS[o.seed].stages - 1) {
         o.stage++;
         if (o.stage >= CROPS[o.seed].stages - 1) o.yield = 1 + Math.floor(rnd() * 2);
       }
       o.watered = false;
     }
+  }
+  /* 土壤变干（在洒水器之前，避免浇湿的土立刻被烘干） */
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (tileAt(map, x, y) === TL.SOILWET) setTile(map, x, y, TL.SOIL);
   }
   /* 洒水器 */
   for (const o of objs) {
@@ -653,10 +658,6 @@ function nextDay(fainted) {
         if (c) c.watered = true;
       }
     }
-  }
-  /* 土壤变干 */
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    if (tileAt(map, x, y) === TL.SOILWET) setTile(map, x, y, TL.SOIL);
   }
   /* 价格/订单/好感重置 */
   rollPrices();
@@ -750,10 +751,12 @@ function openShop(id) {
   ];
   const sellable = ['radish', 'tomato', 'berry', 'wood', 'stone', 'copper', 'stardust'];
   let html = `<p>${seller.name}的货架（金币 <b>${G.coins}</b>）</p>`;
-  for (const [it, nm] of seedRows) {
-    const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
-    html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
-      <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
+  if (id === 'qinghe') {
+    for (const [it, nm] of seedRows) {
+      const cost = Math.max(1, Math.round(G.prices[it] * (G.discount ? 0.8 : 1)));
+      html += `<div class="shoprow"><span class="nm">🌱 ${nm}</span>
+        <button class="btn ghost" data-buy="${it}">买 ${cost} 金</button></div>`;
+    }
   }
   if (id === 'laotie') {
     html += `<div class="shoprow"><span class="nm">🔩 铜矿 → 铜锭（3:1）</span>
@@ -1678,6 +1681,14 @@ function runSelfTest() {
     G.mode = 'surface';
     interact();
     m += ' SLEEP=' + (G.day === day0 + 1 ? 'OK' : 'FAIL');
+    /* 长跑浸泡：连续推进 25 个游戏日 */
+    const day1 = G.day;
+    try {
+      for (let i = 0; i < 25; i++) nextDay(false);
+      m += ' SOAK=' + (G.day === day1 + 25 ? 'OK' : 'FAIL');
+    } catch (err) {
+      m += ' SOAK=EXC(' + err.message + ')';
+    }
     /* 渲染非空 */
     render();
     const d = ctx.getImageData(0, 0, VW, VH).data;
