@@ -441,6 +441,7 @@ const ACH = {
   speed10:       { name: '星速',     desc: '10 天内修复归星灯' },
   all10:         { name: '十全十美', desc: '解锁 10 个成就' },
   challenger:    { name: '挑战者',   desc: '完成一次每日挑战' },
+  rich1000:      { name: '小富翁',   desc: '累计赚到 1000 金币' },
 };
 function unlock(id) {
   if (!ACH[id] || G.ach[id]) return;
@@ -1348,12 +1349,14 @@ function deliverOrder() {
   const streakBonus = Math.min(15, G.orderStreak * 3);
   G.coins += streakBonus;
   G.dayStats.earned += streakBonus;
+  checkTotalEarned();
   challengeProgress('earn', streakBonus);
   checkRich();
   const reward = Math.round(G.prices[o.item] * o.need * 1.5) + 20;
   G.coins += reward;
   G.dayStats.earned += reward;
   G.totalEarned = (G.totalEarned || 0) + reward;
+  checkTotalEarned();
   challengeProgress('earn', reward);
   floatText(P.x, P.y - 10, '订单交付 +' + reward + ' 金', '#ffd98a');
   sfx('coin');
@@ -1463,6 +1466,7 @@ function onShopClick(e) {
     invTake(it, 1); G.coins += Math.round(G.prices[it] * priceMul);
     G.dayStats.earned += Math.round(G.prices[it] * priceMul);
     G.totalEarned = (G.totalEarned || 0) + Math.round(G.prices[it] * priceMul);
+    checkTotalEarned();
     challengeProgress('earn', Math.round(G.prices[it] * priceMul));
     checkRich();
     sfx('coin');
@@ -1478,6 +1482,7 @@ function onShopClick(e) {
     G.coins += total;
     G.dayStats.earned += total;
     G.totalEarned = (G.totalEarned || 0) + total;
+    checkTotalEarned();
     challengeProgress('earn', total);
     checkRich();
     sfx('coin');
@@ -1695,6 +1700,9 @@ function eatSelected() {
 }
 function checkRich() {
   if (G.coins >= 500) unlock('rich');
+}
+function checkTotalEarned() {
+  if ((G.totalEarned || 0) >= 1000) unlock('rich1000');
 }
 
 /* ---------------- 音频（WebAudio 合成） ---------------- */
